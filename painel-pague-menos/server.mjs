@@ -420,7 +420,8 @@ function montarDados(diaPedido, dePedido, atePedido, modPedido, visaoPedido) {
 // Nome de toda loja conhecida (histórico + cadastro do relatório de visitas): loja sem pedido no período
 // continua aparecendo com o nome certo.
 function catalogoNomes() {
-  const c = { ...(VISITAS?.nomesCadastro || {}) };
+  // 1482 Jacundá: cadastrada em 01/12/2026, prioritária antes do primeiro pedido
+  const c = { 180471: '1482 - PAGUE MENOS - JACUNDÁ', ...(VISITAS?.nomesCadastro || {}) };
   for (const d of Object.values(historico)) for (const [id, l] of Object.entries(d.lojas)) c[id] = l.n;
   return c;
 }
@@ -454,7 +455,7 @@ function montarVisitas(dePedido, atePedido) {
   const visit = new Map(VISITAS.visitadas.map((v) => [String(v.id), v]));
   const inativas = new Set(VISITAS.inativas.map(String));
   const ids = [...new Set([...LOJAS_CADASTRO.map(String), ...visit.keys()])].filter((id) => !inativas.has(id));
-  const PRIO = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '715', '7515', '283', '51', '237', '7192', '1408', '1268', '616', '649', '7190', '7272', '938'];
+  const PRIO = ['611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7190', '715', '7060'];
   const lojas = ids.map((id) => {
     const n = nomes[id] || 'Loja ' + id, m = n.match(/^\s*(\d+)\s*-\s*(PAGUE MENOS|EXTRAFARMA)\s*-\s*(.+?)\s*$/i);
     const l = linha[id], v = visit.get(id);

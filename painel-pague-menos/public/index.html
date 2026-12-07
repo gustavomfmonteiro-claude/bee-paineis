@@ -739,7 +739,7 @@ function chipOtd(v) {
   return '<span class="chip mau">Crítico</span>';
 }
 const nomeLoja = (l) => `${l.num ? esc(l.num) + ' · ' : ''}${esc(l.bairro)}<small>${l.band}</small>${PRIO.includes(l.num) ? '<span class="star" title="Loja prioritária">★</span>' : ''}`;
-const PRIO = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '715', '7515', '283', '51', '237', '7192', '1408', '1268', '616', '649', '7190', '7272', '938'];
+const PRIO = ['611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7190', '715', '7060'];
 const LISTA_PRIO = `${PRIO.slice(0, -1).join(', ')} e ${PRIO[PRIO.length - 1]}`;
 
 // Filtro De/Até: vazio = dia mais recente, ao vivo. Período soma os dias que o painel tem gravados.

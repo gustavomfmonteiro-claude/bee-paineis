@@ -1,7 +1,7 @@
 # Painel Pague Menos + Extrafarma — Bee Delivery Fortaleza
 
 Demanda operacional do grupo: OTD de 15 min em cada ponta, aceite, cancelamentos, finalizações, rankings
-de lojas, orientação de ajustes, detalhe das lojas prioritárias (678, 7300, 933, 495, 890, 7362, 839, 7356, 63, 715, 7515, 283, 51, 237, 7192, 1408, 1268, 616, 649, 7190, 7272 e 938), entregas buscando nessas
+de lojas, orientação de ajustes, detalhe das lojas prioritárias (611, 7201, 912, 7357, 1482, 47, 843, 25, 850, 7207, 31, 7137, 7190, 715 e 7060), entregas buscando nessas
 lojas e ranking de entregadores de 933, 495 e 7362. Somente GET na API da Bee.
 
 ```

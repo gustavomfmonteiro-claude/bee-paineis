@@ -46,8 +46,9 @@ export function tempoOtd(r) {
 const um = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
 const espera = (ms) => new Promise((s) => setTimeout(s, ms));
 
-// Ids de merchant, do cadastro de lojas: 678, 7300, 933, 495, 890, 7362, 839, 7356, 63, 715, 7515 e, do arquivo Prioridade Bee (18/11), 283, 51, 237, 7192, 1408, 1268, 616, 649, 7190, 7272, 938
-export const IDS_PRIORITARIAS = ['114197', '145754', '145862', '106419', '145854', '146414', '145810', '145743', '145835', '145894', '145271', '114007', '145860', '145850', '141416', '149581', '141470', '113750', '145892', '145732', '144387', '145856'];
+// Ids de merchant das lojas prioritárias, da planilha Filiais_16_dados_loja (07/12/2026), sem a 33 Horizonte:
+// 611, 7201, 912, 7357, 1482, 47, 843, 25, 850, 7207, 31, 7137, 7190, 715, 7060
+export const IDS_PRIORITARIAS = ['145891', '141816', '166729', '145741', '180471', '145837', '166655', '145843', '145897', '145749', '145797', '145268', '145732', '145894', '141423'];
 // 933, 495 e 7362: lojas com ranking de entregadores
 export const LOJAS_ENTREGADORES = { 145862: '933 · Centro · Pague Menos', 106419: '495 · Tamatanduba · Pague Menos', 146414: '7362 · Tamatanduba · Extrafarma' };
 
