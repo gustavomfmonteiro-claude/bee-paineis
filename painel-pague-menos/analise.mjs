@@ -1,5 +1,5 @@
 // Transforma um dia coletado nos KPIs, rankings, orientações e lojas prioritárias do painel e do relatório.
-import { IDS_PRIORITARIAS, LOJAS_ENTREGADORES, PRAZO_MOD, ORDEM_MOD, P, tempoOtd, noPrazo } from './coletor.mjs';
+import { IDS_PRIORITARIAS, LOJAS_ENTREGADORES, PGM_PONTA, PRAZO_MOD, ORDEM_MOD, P, tempoOtd, noPrazo } from './coletor.mjs';
 
 export const PRIORITARIAS = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '715', '7515', '283', '51', '237', '7192', '1408', '1268', '616', '649', '7190', '7272', '938'];
 const MIN_DEMANDA_TAXA = 10;   // volume mínimo para taxa e tempo médio entrarem em ranking ou orientação
@@ -22,16 +22,24 @@ function identificar(nome) {
 
 // OTD por modalidade: finalizada que chegou ao cliente dentro do prazo da modalidade (30 min, 60 min, 2 h).
 // Agendada e Padrão não têm prazo e ficam fora do OTD. `fontes` = lojas brutas do coletor.
+// pontasPgm: na visão PGM, % das entregas com cada ponta em até 20 min (base = entregas com as duas pontas)
+const pontasPgm = (x) => (x.pgmN ? { n: x.pgmN, p1: pct(x.pgm1, x.pgmN), p2: pct(x.pgm2, x.pgmN), p1On: x.pgm1, p2On: x.pgm2 } : null);
+function contarPgm(M, r) {
+  if (r[P.regra] !== 1 || r[P.p1] == null || r[P.p2] == null) return;
+  M.pgmN = (M.pgmN || 0) + 1;
+  if (r[P.p1] <= PGM_PONTA + EPS) M.pgm1 = (M.pgm1 || 0) + 1;
+  if (r[P.p2] <= PGM_PONTA + EPS) M.pgm2 = (M.pgm2 || 0) + 1;
+}
 function porModalidade(fontes) {
   const t = {};
   for (const l of fontes) for (const [m, x] of Object.entries(l.m || {})) {
-    const y = (t[m] ||= { dem: 0, fin: 0, canc: 0, n: 0, on: 0, soma: 0 });
+    const y = (t[m] ||= { dem: 0, fin: 0, canc: 0, n: 0, on: 0, soma: 0, pgmN: 0, pgm1: 0, pgm2: 0 });
     for (const k of Object.keys(y)) y[k] += x[k] || 0;
   }
   return ORDEM_MOD.filter((m) => t[m]?.dem).map((m) => {
     const x = t[m];
     return { mod: m, prazo: PRAZO_MOD[m] || null, dem: x.dem, fin: x.fin, canc: x.canc, taxaCanc: pct(x.canc, x.dem),
-      otd: pct(x.on, x.n), otdN: x.n, noPrazo: x.on, tempo: media(x.soma, x.n) };
+      otd: pct(x.on, x.n), otdN: x.n, noPrazo: x.on, tempo: media(x.soma, x.n), pgm: pontasPgm(x) };
   });
 }
 // OTD de todas as modalidades juntas, cada entrega contra o próprio prazo
@@ -388,6 +396,7 @@ function acumular(a, r, prazo) {
     a.fin++;
     const t = r[P.total]; // total real (ponta 1 + espera + ponta 2); o OTD desconta a espera
     if (t != null) { a.tot += t; a.totN++; if (prazo) { a.n++; if (noPrazo(r, prazo)) a.on++; } }
+    contarPgm(a, r);
     if (r[P.p1] != null) { a.p1 += r[P.p1]; a.p1N++; }
     if (r[P.espera] != null) { a.esp += r[P.espera]; a.espN++; }
     if (r[P.p2] != null) { a.p2 += r[P.p2]; a.p2N++; }
@@ -401,7 +410,7 @@ const fechar = (a) => ({
   otd: pct(a.on, a.n), otdN: a.n, noPrazo: a.on,
   total: media(a.tot, a.totN), totalN: a.totN, p1: media(a.p1, a.p1N), espera: media(a.esp, a.espN), p2: media(a.p2, a.p2N), pontasN: a.p2N,
   aceite: media(a.ac, a.acN), aceiteN: a.acN, ate5: pct(a.ac5, a.acN), semBusca: a.semBusca,
-  km: media(a.km, a.kmN), c5: a.c5,
+  km: media(a.km, a.kmN), c5: a.c5, pgm: pontasPgm(a),
 });
 const faixaDe = (km) => (km <= FAIXA_KM ? 0 : Math.ceil(km / FAIXA_KM) - 1);
 const rotuloFaixa = (i) => (i === 0 ? `0 a ${FAIXA_KM} km` : `${i * FAIXA_KM + 1} a ${(i + 1) * FAIXA_KM} km`);
@@ -663,6 +672,7 @@ export function filtrarModalidade(d, mod) {
       if (r[P.espera] != null) { l.espSoma += r[P.espera]; l.espN++; }
       const prazo = PRAZO_MOD[r[P.mod]], t = tempoOtd(r);
       if (prazo && t != null) { M.n++; M.soma += t; if (noPrazo(r, prazo)) M.on++; }
+      contarPgm(M, r);
       const a = r[P.p1], b = r[P.p2];
       if (a != null && b != null) {
         l.otdN++; l.p1Soma += a; l.p2Soma += b;

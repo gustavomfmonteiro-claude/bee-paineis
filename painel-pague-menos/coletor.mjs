@@ -27,14 +27,14 @@ export const VERSAO_DIA = 5; // 5: ponta 1 também contada do início da busca (
 // [loja, modalidade, situação F/C/A, hora, aceite, sem busca 0/1, ponta 1, espera na loja, ponta 2, total, km,
 //  min da busca ao cancelamento, min da criação ao cancelamento]. Tempos em minutos com 3 casas (a comparação com o prazo usa a folga EPS da análise); null = sem carimbo.
 export const P = { loja: 0, mod: 1, st: 2, hora: 3, aceite: 4, semBusca: 5, p1: 6, espera: 7, p2: 8, total: 9, km: 10, cancBusca: 11, cancCriacao: 12, pgm1: 13, regra: 14 };
-// Visão PGM: Super Expressa no prazo quando a ponta 1 (início da busca -> chegada à loja) e a ponta 2 (saída da loja ->
-// chegada ao cliente) ficam cada uma em até 20 min. `regra` = 1 só existe nas cópias da visão PGM (server.mjs).
+// Visão PGM (só Super Expressa): metas de 20 min na ponta 1 (início da busca -> chegada à loja), 20 min na ponta 2
+// (saída da loja -> chegada ao cliente) e 40 min no consolidado (ponta 1 + ponta 2), que é o OTD.
+// `regra` = 1 só existe nas cópias da visão PGM (server.mjs).
 export const PGM_PONTA = 20;
 // Tempo que conta para o OTD: da criação do pedido à chegada ao cliente, sem a espera na loja (chegada do
 // entregador à loja até a saída dele). Sem o registro da espera, vale o tempo inteiro.
 export function noPrazo(r, prazo) {
-  if (r[P.regra] === 1 && r[P.p1] != null && r[P.p2] != null) return r[P.p1] <= PGM_PONTA + 0.0011 && r[P.p2] <= PGM_PONTA + 0.0011;
-  const t = tempoOtd(r), lim = r[P.regra] === 1 ? 2 * PGM_PONTA : prazo; // sem uma das pontas: 40 min no total
+  const t = tempoOtd(r), lim = r[P.regra] === 1 ? 2 * PGM_PONTA : prazo; // PGM: consolidado em até 40 min
   return t != null && lim != null && t <= lim + 0.0011;
 }
 export function tempoOtd(r) {

@@ -505,6 +505,10 @@ header.topo .marca{display:flex;align-items:center;gap:14px;flex-wrap:nowrap;min
 .fp-presets button[aria-pressed="true"]{color:#10130A;background:var(--bee);border-color:var(--bee);font-weight:600}
 .fp-datas{display:flex;gap:10px;flex-wrap:wrap}
 #fpVisao[hidden]{display:none}
+.metas-pgm{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:6px 18px;align-items:end;border:1px solid rgba(167,139,250,.4);background:rgba(167,139,250,.07);border-radius:10px;padding:10px 14px;margin:10px 0 14px}
+.metas-pgm .rot{align-self:center;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#c4b5fd}
+.metas-pgm small{display:block;color:var(--ink3)}.metas-pgm b{display:block;font:700 22px/1.2 var(--display)}.metas-pgm .cons{border-left:1px solid var(--line);padding-left:14px}
+@media (max-width:700px){.metas-pgm{grid-template-columns:1fr 1fr}.metas-pgm .rot{grid-column:1/-1}}
 .fp-visao button[data-visao-g="pgm"][aria-pressed="true"]{background:#a78bfa;border-color:#a78bfa;color:#10130a}
 .pgm-aviso{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-left-color:#a78bfa}.pgm-aviso .pk-bt{margin-left:auto}.pgm-aviso em{color:var(--ink3)}
 .filtro-lojas.visao-pgm{border-color:rgba(167,139,250,.55);box-shadow:inset 0 0 0 1px rgba(167,139,250,.25)}
@@ -826,7 +830,9 @@ function blocoKpis(a) {
 // OTD por modalidade: Super Expressa 30 min, Expressa 60 min, Econômica 2 h, da criação à chegada no cliente.
 const PRAZO_TXT = { 'Super Expressa': '30 min', Expressa: '60 min', 'Econômica': '2 h' };
 let pgmOn = false; // visão PGM na tela desenhada: Super Expressa = 20 min em cada ponta
-const prazoTxt = (m) => (pgmOn && m === 'Super Expressa' ? '20 + 20 min' : PRAZO_TXT[m] || 'sem prazo');
+const prazoTxt = (m) => (pgmOn && m === 'Super Expressa' ? '40 min (20 + 20)' : PRAZO_TXT[m] || 'sem prazo');
+// metas PGM da Super Expressa: cada ponta em até 20 min e o consolidado (OTD) em até 40 min
+const faixaMetasPgm = (x) => (x?.pgm ? `<div class="metas-pgm"><span class="rot">Metas PGM · Super Expressa</span><div><small>Ponta 1 até 20 min</small><b>${pc(x.pgm.p1)}</b><small>${num(x.pgm.p1On)} de ${num(x.pgm.n)}</small></div><div><small>Ponta 2 até 20 min</small><b>${pc(x.pgm.p2)}</b><small>${num(x.pgm.p2On)} de ${num(x.pgm.n)}</small></div><div class="cons"><small>Consolidado até 40 min · OTD</small><b>${pc(x.otd)}</b><small>${num(x.noPrazo)} de ${num(x.otdN)}</small></div></div>` : '');
 const ORDEM_MODS = ['Super Expressa', 'Expressa', 'Econômica'];
 const achaMod = (k, m) => (k?.mods || []).find((x) => x.mod === m);
 // célula de tabela: OTD da modalidade com a base embaixo
@@ -886,6 +892,7 @@ function blocoModalidades(a) {
   const seg = segmentos(k.mods.map((x) => ({ nome: x.mod, val: x.dem, cor: COR[x.mod] || COR.Agendada })));
   const tabela = `<div class="rolagem"><table><thead><tr><th>Modalidade</th><th>Pedidos</th><th>Finalizadas</th><th>Canceladas</th><th>Tempo do OTD<small class="b">sem a espera</small></th></tr></thead><tbody>${k.mods.map((x) => `<tr><td class="loja"><i class="ch" style="background:${COR[x.mod] || COR.Agendada}"></i>${esc(x.mod)}</td><td class="forte">${num(x.dem)}</td><td>${num(x.fin)}</td><td>${num(x.canc)}<small class="b">${pc(x.taxaCanc)}</small></td><td>${min(x.tempo)}</td></tr>`).join('')}</tbody></table></div>`;
   return `<section><h2>OTD por modalidade</h2><p class="nota">Finalizada que chegou ao cliente dentro do prazo da modalidade, contado da criação do pedido e descontada a espera na loja (${min(k.espera)} em média, mostrada à parte). Passe o mouse na barra para ver Pague Menos e Extrafarma.</p>
+    ${pgmOn ? faixaMetasPgm(k.mods.find((x) => x.mod === 'Super Expressa')) : ''}
     <div class="duo"><div><h3 class="sub-h">No prazo da modalidade</h3>${barras}<p class="nota pe">A marca em 85% é o início da faixa Bom.</p></div>
     <div><h3 class="sub-h">Pedidos por modalidade</h3>${seg}${tabela}</div></div></section>`;
 }
@@ -1250,7 +1257,7 @@ function desenharVivo() {
 }
 // Faixa que explica a visão PGM, nos Dados gerais e na Análise de lojas
 function avisoPgm(semBusca, attr) {
-  return `<div class="aviso pgm-aviso"><span><b>Visão PGM</b> · Super Expressa no prazo quando a <b>ponta 1</b> (início da busca por entregador até a chegada à loja) e a <b>ponta 2</b> (saída da loja até a chegada ao cliente) ficam cada uma em até 20 min. A regra vale só para a Super Expressa; Expressa e Econômica seguem iguais à visão Bee.${semBusca ? ` <em>${num(semBusca)} dia(s) do período ainda sem o início da busca gravado: neles a ponta 1 conta da criação até a releitura terminar.</em>` : ''}</span><button type="button" class="pk-bt" ${attr}>Voltar à visão Bee</button></div>`;
+  return `<div class="aviso pgm-aviso"><span><b>Visão PGM</b> · Super Expressa no prazo quando a <b>ponta 1</b> (início da busca por entregador até a chegada à loja) e a <b>ponta 2</b> (saída da loja até a chegada ao cliente) somam até 40 min (consolidado). A meta de cada ponta é 20 min e aparece à parte. A regra vale só para a Super Expressa; Expressa e Econômica seguem iguais à visão Bee.${semBusca ? ` <em>${num(semBusca)} dia(s) do período ainda sem o início da busca gravado: neles a ponta 1 conta da criação até a releitura terminar.</em>` : ''}</span><button type="button" class="pk-bt" ${attr}>Voltar à visão Bee</button></div>`;
 }
 function desenharGerais() {
   const d = dadosP;
@@ -1811,7 +1818,7 @@ function desenharLojas() {
       <button type="button" data-visao="bee" aria-pressed="${!cliente && !pgmL}">Visão Bee <small>30 · 60 · 120 min</small></button>
       <button type="button" data-visao="cliente" aria-pressed="${cliente}">Visão cliente <small>60 · 120 · 240 min</small></button>
       <button type="button" data-visao="pgm" aria-pressed="${pgmL}">Visão PGM <small>SE 20 + 20 min</small></button></div>
-      <span class="sub">${cliente ? 'OTD, faixas e marcas de prazo contam o tempo total que o cliente aceita em cada modalidade.' : pgmL ? 'Só a Super Expressa muda: no prazo com cada ponta em até 20 min, ponta 1 desde o início da busca. As outras seguem a visão Bee.' : 'OTD, faixas e marcas de prazo contam o prazo da operação Bee.'}</span></div>
+      <span class="sub">${cliente ? 'OTD, faixas e marcas de prazo contam o tempo total que o cliente aceita em cada modalidade.' : pgmL ? 'Só a Super Expressa muda: OTD = ponta 1 (desde o início da busca) + ponta 2 em até 40 min; cada ponta tem meta de 20 min. As outras seguem a visão Bee.' : 'OTD, faixas e marcas de prazo contam o prazo da operação Bee.'}</span></div>
     ${seletorLojas(a.lojas)}</section>`;
 
   const kpis = `<section><h2>${titulo}</h2><p class="nota">Todos os números abaixo são só ${a.loja ? 'desta loja' : selec.length > 1 ? `destas ${num(selec.length)} lojas, somadas` : 'do grupo'} em ${faixaTxt}, contados pedido a pedido.</p>
@@ -1859,6 +1866,7 @@ function desenharLojas() {
       <div><span>Aceite</span><b>${min(m.aceite)}</b><small>${pc(m.ate5)} até 5 min</small></div>
       <div><span>Total</span><b>${min(m.total)}</b><small>${min(m.p1)} + ${min(m.espera)} + ${min(m.p2)}</small></div>
     </div>
+    ${a.visao === 'pgm' ? faixaMetasPgm(m) : ''}
     ${grafFaixas(m.faixas, COR[m.mod], m.mod)}
     <details data-chave="faixas-${esc(m.mod)}"><summary>Ver a tabela de faixas</summary>${tabelaFaixas(m.faixas, true)}</details></section>`).join('');
   const semPrazo = a.modalidades.filter((m) => !m.prazo);
