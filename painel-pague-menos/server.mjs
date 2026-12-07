@@ -386,11 +386,49 @@ function visaoPgm(d) {
 const semPgm1 = (dias) => dias.filter((d) => historico[d] && historico[d].versao !== VERSAO_DIA).length;
 const foraDaApi = (dias) => (semHistoricoApi ? dias.filter((d) => d <= semHistoricoApi && historico[d]?.versao !== VERSAO_DIA).length : 0);
 
-function montarDados(diaPedido, dePedido, atePedido, modPedido, visaoPedido) {
+// Dados gerais só das lojas escolhidas: o dia fica só com os pedidos e cancelamentos delas e os contadores são refeitos
+// (filtrarModalidade sem modalidade). Dia antigo, sem a lista de pedidos, fica só com as linhas das lojas.
+const cacheLojas = new WeakMap();
+function filtrarLojas(d, ids) {
+  if (!d) return d;
+  const chave = [...ids].sort().join();
+  let porChave = cacheLojas.get(d);
+  if (porChave?.has(chave)) return porChave.get(chave);
+  const lojas = Object.fromEntries(Object.entries(d.lojas).filter(([id]) => ids.has(id)));
+  const cancs = (d.cancs || []).filter((c) => ids.has(String(c.l)));
+  let x;
+  if (Array.isArray(d.pedidos)) {
+    x = filtrarModalidade({ ...d, lojas, cancs, pedidos: d.pedidos.filter((r) => ids.has(String(r[P.loja]))) }, null);
+    x.modalidade = null;
+    for (const [id, l] of Object.entries(x.lojas)) if (lojas[id]) l.n = lojas[id].n;
+  } else {
+    const horas = Array.from({ length: 24 }, () => [0, 0, 0]);
+    for (const l of Object.values(lojas)) (l.h || []).forEach((n, h) => { horas[h][0] += n; });
+    x = { ...d, lojas, cancs, horas };
+  }
+  if (!porChave) cacheLojas.set(d, (porChave = new Map()));
+  if (porChave.size > 20) porChave.clear();
+  porChave.set(chave, x);
+  return x;
+}
+// Lojas do período (sem filtro de loja nem de modalidade), para o seletor de lojas dos Dados gerais.
+function lojasDoPeriodo(dias) {
+  const cat = catalogoNomes(), prio = PRIO_NUMS(), dem = {};
+  for (const d of dias) for (const [id, l] of Object.entries(historico[d]?.lojas || {})) dem[id] = (dem[id] || 0) + l.dem;
+  for (const id of IDS_PRIORITARIAS) dem[id] ||= 0;
+  return Object.entries(dem).map(([id, n]) => {
+    const nome = cat[id] || 'Loja ' + id, m = nome.match(/^\s*(\d+)\s*-\s*(PAGUE MENOS|EXTRAFARMA)\s*-\s*(.+?)\s*$/i);
+    return { id, num: m ? m[1] : '', bairro: m ? m[3] : nome, band: /EXTRAFARMA/i.test(nome) ? 'EF' : 'PM', prio: m ? prio.has(m[1]) : false, dem: n };
+  }).sort((a, b) => b.dem - a.dem);
+}
+
+function montarDados(diaPedido, dePedido, atePedido, modPedido, visaoPedido, lojaPedido) {
   // mod: só os pedidos de uma modalidade (Super Expressa, Expressa, Econômica); vazio = todas
   const mod = ORDEM_MOD.includes(modPedido) ? modPedido : null;
   const pgm = visaoPedido === 'pgm';
-  const dDe = (d) => { const x = pgm ? visaoPgm(historico[d]) : historico[d]; return mod ? filtrarModalidade(x, mod) : x; };
+  // loja: ids de merchant separados por vírgula; vazio = grupo inteiro
+  const ids = /^\d+(,\d+)*$/.test(lojaPedido || '') ? new Set(lojaPedido.split(',')) : null;
+  const dDe = (d) => { let x = pgm ? visaoPgm(historico[d]) : historico[d]; if (ids) x = filtrarLojas(x, ids); return mod ? filtrarModalidade(x, mod) : x; };
   const lista = Object.keys(historico).sort().reverse();
   let de = ehData(dePedido) ? dePedido : null, ate = ehData(atePedido) ? atePedido : null;
   if (de && ate && de > ate) [de, ate] = [ate, de];
@@ -406,6 +444,8 @@ function montarDados(diaPedido, dePedido, atePedido, modPedido, visaoPedido) {
     atual: base ? comNomePrioritarias(analisarDia(base)) : null,
     periodoPedido: de || ate ? { de, ate, vazio: !noPeriodo.length } : null,
     modalidade: mod,
+    lojasSel: ids ? [...ids] : [],
+    lojasFiltro: ids || lojaPedido === '' ? lojasDoPeriodo(noPeriodo.length ? noPeriodo : dia ? [dia] : []) : undefined,
     visao: pgm ? 'pgm' : 'bee', diasSemBusca: pgm ? semPgm1(noPeriodo.length ? noPeriodo : [dia]) : 0, diasForaApi: pgm ? foraDaApi(noPeriodo.length ? noPeriodo : [dia]) : 0,
     entregadores: rankingEntregadores(porDia, hoje()),
     coletas: [...coletas].reverse().slice(0, 15),
@@ -578,7 +618,7 @@ http.createServer((req, res) => {
   }
   if (url.pathname === '/api/dados') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    return res.end(montarDados(url.searchParams.get('dia'), url.searchParams.get('de'), url.searchParams.get('ate'), url.searchParams.get('mod'), url.searchParams.get('visao')));
+    return res.end(montarDados(url.searchParams.get('dia'), url.searchParams.get('de'), url.searchParams.get('ate'), url.searchParams.get('mod'), url.searchParams.get('visao'), url.searchParams.get('loja')));
   }
   if (url.pathname === '/api/lojas') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });

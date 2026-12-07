@@ -1472,7 +1472,13 @@ function desenharGerais() {
   pgmOn = d.visao === 'pgm';
   const faixaPgm = pgmOn ? avisoPgm(d.diasSemBusca, 'data-visao-limpar', d.diasForaApi) : '';
   const faixaMod = md ? `<div class="aviso mod-aviso"><i style="background:${COR[md]}"></i><span><b>Só ${esc(md)}</b> (prazo de ${prazoTxt(md)}): todos os números abaixo contam só essa modalidade. A evolução da demanda e o ranking de entregadores saem porque não são gravados por modalidade.</span><button type="button" class="pk-bt" data-mod-limpar>Ver todas</button></div>` : '';
-  $('#gerais').innerHTML = faixaPgm + faixaMod + blocoKpis(a) + blocoModalidades(a) + blocoKm(a) + (md ? '' : blocoEvolucao() + blocoEntregadores(d)) + blocoRankings(a)
+  // filtro de lojas: a mesma escolha da Análise de lojas e da Evolução
+  const lojasF = d.lojasFiltro || [], porIdF = Object.fromEntries(lojasF.map((l) => [l.id, l]));
+  const selG = (d.lojasSel || []).map((id) => porIdF[id]).filter(Boolean);
+  const comLojas = selG.length > 0;
+  const tituloLojas = !comLojas ? 'Grupo inteiro · todas as lojas Pague Menos e Extrafarma' : selG.length === 1 ? `Só a loja ${esc(selG[0].num)} · ${esc(selG[0].bairro)}` : `Só ${num(selG.length)} lojas somadas: ${selG.slice(0, 8).map((l) => esc(l.num)).join(', ')}${selG.length > 8 ? '…' : ''}`;
+  const secLojas = `<section class="filtro-lojas filtro-lojas-g"><div class="topo-sec"><h2>Lojas</h2><span class="sub">${tituloLojas}</span></div>${seletorLojas(lojasF)}${comLojas ? '<p class="nota">Todos os números abaixo contam só as lojas escolhidas. A evolução da demanda e o ranking de entregadores saem porque não são separados por loja.</p>' : ''}</section>`;
+  $('#gerais').innerHTML = secLojas + faixaPgm + faixaMod + blocoKpis(a) + blocoModalidades(a) + blocoKm(a) + (md || comLojas ? '' : blocoEvolucao() + blocoEntregadores(d)) + blocoRankings(a)
     + `<div class="grade2">${blocoMotivos(a)}${blocoHoras(a)}</div>` + blocoBandeiras(a)
     + `<section><h2>Todas as lojas</h2><p class="nota">${num(a.lojas.length)} lojas com pedido ${a.periodo ? 'no período' : 'no dia'}, da maior para a menor demanda.</p><p><input id="busca" type="search" placeholder="Buscar loja por número ou bairro" aria-label="Buscar loja" value="${esc(busca)}"></p><div id="todas">${blocoLojas(a)}</div></section>`
     + regras();
@@ -1481,6 +1487,7 @@ function desenharGerais() {
   $('#gerais [data-visao-limpar]')?.addEventListener('click', () => document.querySelector('#filtroPeriodo [data-visao-g="bee"]').click());
   $('#periodoEnt')?.addEventListener('change', (e) => { periodoEnt = e.target.value; $('#corpoEnt').innerHTML = corpoEntregadores(d.entregadores); });
   for (const c of abertos) document.querySelector(`#gerais details[data-chave="${c}"]`)?.setAttribute('open', '');
+  ligarSeletorLojas({ lojas: lojasF });
   montarGraficos();
 }
 
@@ -1497,14 +1504,15 @@ async function carregar() {
   if (aba === 'evolucao') carregarEvo();
   setTimeout(() => document.body.classList.add('sem-entrada'), 700);
 }
-let periodoEmVoo = false;
+let periodoEmVoo = false, periodoDeNovo = false;
 async function carregarPeriodo() {
-  if (periodoEmVoo) return;
+  // pedido novo (outra loja, período ou modalidade) durante uma leitura: lê de novo quando ela terminar
+  if (periodoEmVoo) { periodoDeNovo = true; return; }
   periodoEmVoo = true;
   try {
-    dadosP = await (await fetch('/api/dados?' + new URLSearchParams({ de: periodo.de, ate: periodo.ate, mod: modSel, visao: visaoG }), { cache: 'no-store' })).json();
+    dadosP = await (await fetch('/api/dados?' + new URLSearchParams({ de: periodo.de, ate: periodo.ate, mod: modSel, visao: visaoG, loja: lojasSel.join(',') }), { cache: 'no-store' })).json();
     avisos(); desenharFiltro(); desenharGerais();
-  } finally { periodoEmVoo = false; }
+  } finally { periodoEmVoo = false; if (periodoDeNovo) { periodoDeNovo = false; carregarPeriodo(); } }
 }
 
 // Alerta sonoro. O navegador só libera áudio depois de um clique na página; até lá o botão pede ativação.
@@ -1800,7 +1808,7 @@ function listaLojasPk(a) {
   return (p.length ? `<div class="pk-grupo">Lojas prioritárias</div>${p.map(linha).join('')}` : '') + (p2.length ? `<div class="pk-grupo">Lojas prioritárias · 2º player</div>${p2.map(linha).join('')}` : '') + (d.length ? `<div class="pk-grupo">Demais lojas, da maior demanda para a menor</div>${d.map(linha).join('')}` : '') || '<p class="vazio">Nenhuma loja com esse nome ou número.</p>';
 }
 function ligarSeletorLojas(a) {
-  const box = document.querySelector(`#${aba === 'evolucao' ? 'evolucao' : 'analise'} .pk2`);
+  const box = document.querySelector(`#${aba === 'evolucao' ? 'evolucao' : aba === 'gerais' ? 'gerais' : 'analise'} .pk2`);
   if (!box) return;
   const redesenhar = () => { const pos = $('#pkBusca')?.selectionStart; box.outerHTML = seletorLojas(a.lojas); ligarSeletorLojas(a); const n = $('#pkBusca'); if (n && pkAberto && pos != null) { n.focus(); n.setSelectionRange(pos, pos); } };
   $('#pkBusca')?.addEventListener('input', (e) => { pkBusca = e.target.value; $('#pkLista').innerHTML = listaLojasPk(a); });
@@ -1828,7 +1836,7 @@ function aplicarLojas() {
   lojasSel = [...pkPend];
   pkAberto = false;
   try { localStorage.setItem('pm-lojas-sel', JSON.stringify(lojasSel)); } catch {}
-  if (aba === 'evolucao') desenharEvo(); else carregarLojas();
+  if (aba === 'evolucao') desenharEvo(); else if (aba === 'gerais') carregarPeriodo(); else carregarLojas();
 }
 
 // Evolução da demanda das lojas escolhidas (ou do grupo), por dia, semana, quinzena ou mês, no período do filtro.
