@@ -505,6 +505,23 @@ header.topo .marca{display:flex;align-items:center;gap:14px;flex-wrap:nowrap;min
 .fp-presets button[aria-pressed="true"]{color:#10130A;background:var(--bee);border-color:var(--bee);font-weight:600}
 .fp-datas{display:flex;gap:10px;flex-wrap:wrap}
 #fpVisao[hidden]{display:none}
+button.bt-mod{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
+button.bt-mod .seta{margin-left:6px;vertical-align:-2px;opacity:.6;transition:transform .2s,opacity .2s}
+button.bt-mod:hover .seta{opacity:1}
+button.bt-mod[aria-pressed="true"]{box-shadow:0 0 0 1px var(--m),0 0 30px -8px var(--m);transform:translateY(-2px)}
+button.bt-mod[aria-pressed="true"] .seta{transform:rotate(180deg);opacity:1}
+button.bt-mod:focus-visible{outline:2px solid var(--bee);outline-offset:2px}
+.sub-h .dica-mod{font:400 11.5px var(--mono);color:var(--ink3);margin-left:8px;letter-spacing:0;text-transform:none}
+.mod-det{margin-top:14px;padding:16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--m) 45%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--m) 10%,transparent),rgba(8,13,23,.55));box-shadow:0 0 34px -18px var(--m);animation:abre .25s ease-out}
+@keyframes abre{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.mod-det-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.mod-det-topo h3{margin:0;font:700 15px var(--display);letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.mod-det-topo h3 small{font:400 11.5px var(--mono);color:var(--ink3);text-transform:none;letter-spacing:0}
+.mod-det .rk-t.total-m{--k:var(--m)}
+.mod-det .rk-t.p1{--k:#a78bfa}.mod-det .rk-t.p2{--k:#e0457b}
+.mod-det .grade2.dentro{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);margin:14px 0 0}
+@media (max-width:980px){.mod-det .grade2.dentro{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.mod-det{animation:none}button.bt-mod[aria-pressed="true"]{transform:none}}
 .metas-pgm{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:6px 18px;align-items:end;border:1px solid rgba(167,139,250,.4);background:rgba(167,139,250,.07);border-radius:10px;padding:10px 14px;margin:10px 0 14px}
 .metas-pgm .rot{align-self:center;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#c4b5fd}
 .metas-pgm small{display:block;color:var(--ink3)}.metas-pgm b{display:block;font:700 22px/1.2 var(--display)}.metas-pgm .cons{border-left:1px solid var(--line);padding-left:14px}
@@ -1317,6 +1334,63 @@ function desenhar() {
 }
 // Pedidos do dia e qualidade do atendimento no formato do Radar: total em amarelo, finalizadas em verde,
 // canceladas em vermelho; a linha fina no topo de cada bloco repete a cor do número.
+// Ao vivo: modalidade aberta (clique no bloco) e os dados dela, lidos de /api/dados?mod= (dia de hoje)
+let modVivo = '', dadosModVivo = null, modVivoEmVoo = false;
+function detalheModVivo() {
+  if (!modVivo) return '';
+  const j = dadosModVivo;
+  const cor = COR[modVivo];
+  if (!j || j.modalidade !== modVivo) return `<div class="mod-det" style="--m:${cor}"><p class="vazio">Carregando ${esc(modVivo)}…</p></div>`;
+  const a = j.atual;
+  if (!a) return `<div class="mod-det" style="--m:${cor}"><p class="vazio">Sem dados de ${esc(modVivo)} hoje.</p></div>`;
+  const k = a.kpis, x = achaMod(k, modVivo) || {};
+  const pctDe = (n) => (k.dem ? pc(Math.round((1000 * n) / k.dem) / 10) : '—');
+  const corOtd = k.otd == null ? '' : k.otd >= 85 ? 'ok' : k.otd >= 70 ? 'med' : 'mau';
+  const t = (cls, rot, v, f) => `<div class="rk-t ${cls}"><span class="l">${rot}</span><span class="v">${v}</span><span class="f">${f}</span></div>`;
+  const lojas = a.lojas.slice().sort((p, q) => q.dem - p.dem).slice(0, 12);
+  const linhas = lojas.map((l) => { const y = achaMod(l, modVivo); return `<tr><td class="loja">${nomeLoja(l)}</td><td class="forte">${num(l.dem)}</td><td>${num(l.fin)}</td><td>${num(l.canc)}<small class="b">${pc(l.taxaCanc)}</small></td><td>${num(l.and)}</td><td>${min(l.aceite)}</td><td>${y?.otdN ? `${pc(y.otd)}<small class="b">${num(y.noPrazo)} de ${num(y.otdN)}</small>` : '—'}</td></tr>`; }).join('');
+  const motivos = (a.motivos || []).slice(0, 5).map((m) => `<div class="motivo${m.op ? ' op' : ''}"><div class="tt">${esc(m.grupo)}${m.op ? '<span class="tag">Operacional</span>' : ''}</div><div class="vv">${num(m.n)} · ${pc(m.pct)}</div><div class="bar"><i style="width:${m.pct}%"></i></div></div>`).join('') || '<p class="vazio">Nenhum cancelamento.</p>';
+  return `<div class="mod-det" style="--m:${cor}">
+    <div class="mod-det-topo"><h3><i class="ch" style="background:${cor}"></i>${esc(modVivo)} hoje <small>prazo de ${prazoTxt(modVivo)} · ${num(k.lojas)} lojas</small></h3><button type="button" class="pk-bt" data-mod-fechar>Fechar</button></div>
+    <div class="rk">
+      ${t('total-m', 'Pedidos', num(k.dem), `${num(k.fin)} + ${num(k.canc)} + ${num(k.and)}`)}
+      ${t('fin', 'Finalizadas', num(k.fin), `${pctDe(k.fin)} do total`)}
+      ${t('canc', 'Canceladas', num(k.canc), `${pc(k.taxaCanc)} de cancelamento · ${num(k.cOp)} operacionais`)}
+      ${t('and', 'Em andamento', num(k.and), 'ainda não fechadas')}
+    </div>
+    <div class="rk">
+      ${t(`otd ${corOtd}`, 'OTD no prazo', pc(k.otd), `${x.otdN ? `${num(x.noPrazo)} de ${num(x.otdN)} · ` : ''}${corOtd ? chipOtd(k.otd) : 'sem entregas'}`)}
+      ${t('ac', 'Aceite médio', min(k.aceite), `${pc(k.pctAte5)} em até 5 min`)}
+      ${t('p1', 'Ponta 1 · até a loja', min(k.p1Med), `espera na loja ${min(k.espera)} (fora do OTD)`)}
+      ${t('p2', 'Ponta 2 · loja ao cliente', min(k.p2Med), `tempo do OTD ${min(x.tempo)} em média`)}
+    </div>
+    <div class="grade2 dentro">
+      <div><h3 class="sub-h">Lojas com mais pedidos de ${esc(modVivo)}</h3><div class="rolagem"><table><thead><tr><th>Loja</th><th>Pedidos</th><th>Finalizadas</th><th>Canceladas</th><th>Andamento</th><th>Aceite</th><th>OTD</th></tr></thead><tbody>${linhas || '<tr><td colspan="7" class="vazio">Nenhuma loja.</td></tr>'}</tbody></table></div></div>
+      <div><h3 class="sub-h">Motivos de cancelamento</h3>${motivos}</div>
+    </div></div>`;
+}
+async function carregarModVivo() {
+  if (!modVivo || modVivoEmVoo) return;
+  modVivoEmVoo = true;
+  const pedido = modVivo;
+  try {
+    const j = await (await fetch('/api/dados?' + new URLSearchParams({ mod: pedido }), { cache: 'no-store' })).json();
+    if (pedido === modVivo) dadosModVivo = j;
+  } catch { /* tenta de novo na próxima leitura */ } finally { modVivoEmVoo = false; }
+  const box = $('#vivoModDet');
+  if (box && pedido === modVivo) { box.innerHTML = detalheModVivo(); ligarModVivo(); }
+}
+function ligarModVivo() {
+  for (const b of document.querySelectorAll('#conteudo [data-mod-vivo]')) b.onclick = () => {
+    modVivo = modVivo === b.dataset.modVivo ? '' : b.dataset.modVivo;
+    for (const o of document.querySelectorAll('#conteudo [data-mod-vivo]')) o.setAttribute('aria-pressed', String(o.dataset.modVivo === modVivo));
+    $('#vivoModDet').innerHTML = detalheModVivo();
+    ligarModVivo();
+    if (modVivo) { carregarModVivo(); $('#vivoModDet').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  };
+  const f = document.querySelector('#vivoModDet [data-mod-fechar]');
+  if (f) f.onclick = () => document.querySelector(`#conteudo [data-mod-vivo="${modVivo}"]`)?.click();
+}
 function blocoPedidosDia(a) {
   const k = a.kpis, pctDe = (n) => (k.dem ? pc(Math.round((1000 * n) / k.dem) / 10) : '—');
   const corOtd = k.otd == null ? '' : k.otd >= 85 ? 'ok' : k.otd >= 70 ? 'med' : 'mau';
@@ -1334,12 +1408,12 @@ function blocoPedidosDia(a) {
       <div class="rk-t p1"><span class="l">Ponta 1 · até a loja</span><span class="v">${min(k.p1Med)}</span><span class="f">da criação à chegada na loja</span></div>
       <div class="rk-t p2"><span class="l">Ponta 2 · loja ao cliente</span><span class="v">${min(k.p2Med)}</span><span class="f">da saída à chegada no cliente</span></div>
     </div>
-    <h3 class="sub-h">OTD por modalidade hoje</h3>
+    <h3 class="sub-h">OTD por modalidade hoje <small class="dica-mod">clique numa modalidade para ver os dados dela</small></h3>
     <div class="rk rk3">${ORDEM_MODS.map((m) => {
       const x = achaMod(k, m), v = x?.otdN ? x.otd : null;
       const st = v == null ? '' : v >= 85 ? 'ok' : v >= 70 ? 'med' : 'mau';
-      return `<div class="rk-t otd mod ${st}" style="--m:${COR[m]}"><span class="l"><i class="ch" style="background:${COR[m]}"></i>${esc(m)} · ${prazoTxt(m)}</span><span class="v">${pc(v)}</span><span class="f">${x?.otdN ? `${num(x.noPrazo)} de ${num(x.otdN)} no prazo · ${num(x.dem)} pedidos` : 'nenhuma entrega finalizada'}${st ? ' · ' + chipOtd(v) : ''}</span></div>`;
-    }).join('')}</div></section>`;
+      return `<button type="button" class="rk-t otd mod bt-mod ${st}" style="--m:${COR[m]}" data-mod-vivo="${esc(m)}" aria-pressed="${modVivo === m}" aria-controls="vivoModDet"><span class="l"><i class="ch" style="background:${COR[m]}"></i>${esc(m)} · ${prazoTxt(m)}<svg class="seta" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="v">${pc(v)}</span><span class="f">${x?.otdN ? `${num(x.noPrazo)} de ${num(x.otdN)} no prazo · ${num(x.dem)} pedidos` : 'nenhuma entrega finalizada'}${st ? ' · ' + chipOtd(v) : ''}</span></button>`;
+    }).join('')}</div><div id="vivoModDet">${detalheModVivo()}</div></section>`;
 }
 
 function desenharVivo() {
@@ -1353,6 +1427,7 @@ function desenharVivo() {
   $('#conteudo').innerHTML = blocoPedidosDia(a) + blocoBuscando() + blocoAndamento() + blocoPrioridade(a) + blocoCancPrioridade(a) + blocoOrientacoes(a)
     + `<div class="grade2">${blocoHoras(a)}${blocoMotivos(a)}</div>` + blocoRequisicoes(d);
   $('#filtroCanc')?.addEventListener('change', (e) => { ctxA = a; filtroCanc = e.target.value; $('#listaCanc').innerHTML = linhasCancPrioridade(a); });
+  ligarModVivo();
   for (const c of abertos) document.querySelector(`#conteudo details[data-chave="${c}"]`)?.setAttribute('open', '');
   montarGraficos();
 }
@@ -1386,6 +1461,7 @@ function desenharGerais() {
 
 async function carregar() {
   dados = await (await fetch('/api/dados', { cache: 'no-store' })).json();
+  if (modVivo) carregarModVivo();
   if (!periodo.de && dados.atual) aplicarPreset(presetAtivo || 'mes', false);
   desenhar();
   if (aba === 'gerais') carregarPeriodo();
