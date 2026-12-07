@@ -742,6 +742,8 @@ function chipOtd(v) {
 const nomeLoja = (l) => `${l.num ? esc(l.num) + ' · ' : ''}${esc(l.bairro)}<small>${l.band}</small>${PRIO.includes(l.num) ? '<span class="star" title="Loja prioritária">★</span>' : ''}${selo2(l.num)}`;
 const PRIO = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '715', '7515', '283', '51', '237', '7192', '1408', '1268', '616', '649', '7190', '7272', '938', '611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7060'];
 // 2º player (07/12/2026): também são prioritárias, com o selo próprio
+// as 22 prioritárias de antes do 2º player: é o que o atalho "Prioritárias" do seletor marca
+const PRIO1 = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '715', '7515', '283', '51', '237', '7192', '1408', '1268', '616', '649', '7190', '7272', '938'];
 const P2 = ['611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7190', '715', '7060'];
 const selo2 = (n) => (P2.includes(String(n)) ? '<span class="p2" title="Loja 2º player">2º player</span>' : '');
 const LISTA_PRIO = `${PRIO.slice(0, -1).join(', ')} e ${PRIO[PRIO.length - 1]}`;
@@ -1780,7 +1782,7 @@ function tabelaFaixas(fs, comMod) {
 let pkAberto = false;
 function seletorLojas(lojas) {
   if (!pkPend) pkPend = new Set(lojasSel);
-  const prio = lojas.filter((l) => l.prio), porId = Object.fromEntries(lojas.map((l) => [l.id, l]));
+  const prio = lojas.filter((l) => PRIO1.includes(l.num)), porId = Object.fromEntries(lojas.map((l) => [l.id, l]));
   const ap = lojasSel.map((id) => porId[id]).filter(Boolean);
   const todasPrio = ap.length === prio.length && prio.every((l) => lojasSel.includes(l.id));
   const resumo = !ap.length ? 'Grupo inteiro · todas as lojas' : ap.length === 1 ? `${esc(ap[0].num)} · ${esc(ap[0].bairro)}` : todasPrio ? `${num(ap.length)} lojas prioritárias` : `${num(ap.length)} lojas: ${ap.slice(0, 3).map((l) => esc(l.num)).join(', ')}${ap.length > 3 ? ` e mais ${num(ap.length - 3)}` : ''}`;
@@ -1789,7 +1791,7 @@ function seletorLojas(lojas) {
     <span class="fp-rot">Lojas</span>
     <div class="pk2-linha">
       <button type="button" class="pk2-abre" data-pk="abrir" aria-expanded="${pkAberto}"><span>${resumo}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-      <button type="button" class="pk-bt${todasPrio ? ' ativo' : ''}" data-pk="prio">Todas as prioritárias (${num(prio.length)})</button><button type="button" class="pk-bt" data-pk="p2">2º player (${num(lojas.filter((x) => P2.includes(x.num)).length)})</button>
+      <button type="button" class="pk-bt${todasPrio ? ' ativo' : ''}" data-pk="prio">Prioritárias (${num(prio.length)})</button><button type="button" class="pk-bt" data-pk="p2">2º player (${num(lojas.filter((x) => P2.includes(x.num)).length)})</button>
       <button type="button" class="pk-bt${!ap.length ? ' ativo' : ''}" data-pk="limpar">Grupo inteiro</button>
     </div>
     <div class="pk2-pop"${pkAberto ? '' : ' hidden'}>
@@ -1818,7 +1820,7 @@ function ligarSeletorLojas(a) {
     if (!bt) return;
     const acao = bt.dataset.pk;
     if (acao === 'abrir') { pkAberto = !pkAberto; if (!pkAberto) pkPend = new Set(lojasSel); redesenhar(); if (pkAberto) $('#pkBusca')?.focus(); }
-    if (acao === 'prio') { pkPend = new Set(a.lojas.filter((x) => x.prio).map((x) => x.id)); aplicarLojas(); }
+    if (acao === 'prio') { pkPend = new Set(a.lojas.filter((x) => PRIO1.includes(x.num)).map((x) => x.id)); aplicarLojas(); }
     if (acao === 'p2') { pkPend = new Set(a.lojas.filter((x) => P2.includes(x.num)).map((x) => x.id)); aplicarLojas(); }
     if (acao === 'limpar') { pkPend = new Set(); aplicarLojas(); }
     if (acao === 'nenhuma') { pkPend = new Set(); redesenhar(); }
