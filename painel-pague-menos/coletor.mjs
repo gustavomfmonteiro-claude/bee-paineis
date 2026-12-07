@@ -22,7 +22,7 @@ export const PRAZO_MOD = { 'Super Expressa': 30, Expressa: 60, 'Econômica': 120
 export const ORDEM_MOD = ['Super Expressa', 'Expressa', 'Econômica', 'Agendada', 'Padrão'];
 export const modalidadeDe = (p) => MODALIDADES[Number(p.time_to_delivery)] || (p.schedule_time ? 'Agendada' : 'Padrão');
 // Dia gravado numa versão anterior é relido pelo servidor. 3 = pedidos um a um e Econômica com 2 h; 4 = tempos com 3 casas.
-export const VERSAO_DIA = 5; // 5: ponta 1 também contada do início da busca (pgm1), para a visão PGM
+export const VERSAO_DIA = 5; // 5: ponta 1 também contada do início da busca (pgm1), para a visão PGM da Super Expressa
 // Pedido gravado um a um para a análise de lojas, sem dado de cliente, endereço ou entregador:
 // [loja, modalidade, situação F/C/A, hora, aceite, sem busca 0/1, ponta 1, espera na loja, ponta 2, total, km,
 //  min da busca ao cancelamento, min da criação ao cancelamento]. Tempos em minutos com 3 casas (a comparação com o prazo usa a folga EPS da análise); null = sem carimbo.

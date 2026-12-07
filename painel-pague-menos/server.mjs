@@ -336,19 +336,19 @@ function comNomePrioritarias(a) {
   return a;
 }
 
-// Visão PGM (só quando pedida): a ponta 1 passa a contar do início da busca por entregador (pgm1) em todas as
-// modalidades, e a Super Expressa fica no prazo com cada ponta em até 20 min (regra = 1, ver noPrazo). Expressa e
-// Econômica seguem o prazo Bee sem a espera. Dia lido antes da versão 5 não tem pgm1: a ponta 1 segue da criação.
+// Visão PGM (só quando pedida), só na Super Expressa: a ponta 1 passa a contar do início da busca por entregador (pgm1)
+// e o pedido fica no prazo com cada ponta em até 20 min (regra = 1, ver noPrazo). Expressa e Econômica não mudam.
+// Dia lido antes da versão 5 não tem pgm1: a ponta 1 segue da criação.
 const cachePgm = new WeakMap();
 function visaoPgm(d) {
   if (!d || !Array.isArray(d.pedidos)) return d;
   let x = cachePgm.get(d);
   if (x) return x;
   const pedidos = d.pedidos.map((r) => {
-    if (r[P.st] !== 'F') return r;
+    if (r[P.st] !== 'F' || r[P.mod] !== 'Super Expressa') return r;
     const n = r.slice();
     if (r[P.pgm1] != null) n[P.p1] = r[P.pgm1];
-    if (r[P.mod] === 'Super Expressa') n[P.regra] = 1;
+    n[P.regra] = 1;
     return n;
   });
   x = semEspera({ ...d, pedidos });

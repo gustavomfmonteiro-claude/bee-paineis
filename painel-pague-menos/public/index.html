@@ -816,7 +816,7 @@ function blocoKpis(a) {
     ${kpiA('Aceite médio', min(k.aceite), k.direto ? `${num(k.direto)} sem busca` : '', k.pctAte5, 'neutro', '', { v: pc(k.pctAte5), rot: 'em até 5 min', cor: 'azul' })}
     ${kpiA('OTD no prazo da modalidade', pc(k.otd), k.otdN ? `${num(k.otdN)} entregas, cada uma no próprio prazo` : 'sem entregas finalizadas', k.otd, classeOtd(k.otd), chipOtd(k.otd))}
     <div class="kpi"><span class="rot">Tempo das pontas</span><div class="pontas3">
-      <div><small><i class="ch" style="background:${COR.p1}"></i>Ponta 1</small><b>${min(k.p1Med)}</b><small>${pgmOn ? 'da busca até a loja' : 'até a loja'}</small></div>
+      <div><small><i class="ch" style="background:${COR.p1}"></i>Ponta 1</small><b>${min(k.p1Med)}</b><small>${pgmOn ? 'até a loja · SE desde a busca' : 'até a loja'}</small></div>
       <div><small><i class="ch" style="background:${COR.p2}"></i>Ponta 2</small><b>${min(k.p2Med)}</b><small>loja ao cliente</small></div>
       <div class="cons"><small>Consolidado</small><b>${min(k.p1Med != null && k.p2Med != null ? k.p1Med + k.p2Med : null)}</b><small>ponta 1 + ponta 2</small></div>
     </div>${pontas}<small class="espera-sep"><i class="ch" style="background:${COR.espera}"></i>Espera na loja <span class="v">${min(k.espera)}</span> em média · fora do OTD</small></div>
@@ -1250,7 +1250,7 @@ function desenharVivo() {
 }
 // Faixa que explica a visão PGM, nos Dados gerais e na Análise de lojas
 function avisoPgm(semBusca, attr) {
-  return `<div class="aviso pgm-aviso"><span><b>Visão PGM</b> · Super Expressa no prazo quando a <b>ponta 1</b> (início da busca por entregador até a chegada à loja) e a <b>ponta 2</b> (saída da loja até a chegada ao cliente) ficam cada uma em até 20 min. A ponta 1 passa a contar do início da busca em todas as modalidades; Expressa e Econômica seguem o prazo Bee, sem a espera na loja.${semBusca ? ` <em>${num(semBusca)} dia(s) do período ainda sem o início da busca gravado: neles a ponta 1 conta da criação até a releitura terminar.</em>` : ''}</span><button type="button" class="pk-bt" ${attr}>Voltar à visão Bee</button></div>`;
+  return `<div class="aviso pgm-aviso"><span><b>Visão PGM</b> · Super Expressa no prazo quando a <b>ponta 1</b> (início da busca por entregador até a chegada à loja) e a <b>ponta 2</b> (saída da loja até a chegada ao cliente) ficam cada uma em até 20 min. A regra vale só para a Super Expressa; Expressa e Econômica seguem iguais à visão Bee.${semBusca ? ` <em>${num(semBusca)} dia(s) do período ainda sem o início da busca gravado: neles a ponta 1 conta da criação até a releitura terminar.</em>` : ''}</span><button type="button" class="pk-bt" ${attr}>Voltar à visão Bee</button></div>`;
 }
 function desenharGerais() {
   const d = dadosP;
@@ -1811,7 +1811,7 @@ function desenharLojas() {
       <button type="button" data-visao="bee" aria-pressed="${!cliente && !pgmL}">Visão Bee <small>30 · 60 · 120 min</small></button>
       <button type="button" data-visao="cliente" aria-pressed="${cliente}">Visão cliente <small>60 · 120 · 240 min</small></button>
       <button type="button" data-visao="pgm" aria-pressed="${pgmL}">Visão PGM <small>SE 20 + 20 min</small></button></div>
-      <span class="sub">${cliente ? 'OTD, faixas e marcas de prazo contam o tempo total que o cliente aceita em cada modalidade.' : pgmL ? 'Super Expressa no prazo com cada ponta em até 20 min; ponta 1 desde o início da busca.' : 'OTD, faixas e marcas de prazo contam o prazo da operação Bee.'}</span></div>
+      <span class="sub">${cliente ? 'OTD, faixas e marcas de prazo contam o tempo total que o cliente aceita em cada modalidade.' : pgmL ? 'Só a Super Expressa muda: no prazo com cada ponta em até 20 min, ponta 1 desde o início da busca. As outras seguem a visão Bee.' : 'OTD, faixas e marcas de prazo contam o prazo da operação Bee.'}</span></div>
     ${seletorLojas(a.lojas)}</section>`;
 
   const kpis = `<section><h2>${titulo}</h2><p class="nota">Todos os números abaixo são só ${a.loja ? 'desta loja' : selec.length > 1 ? `destas ${num(selec.length)} lojas, somadas` : 'do grupo'} em ${faixaTxt}, contados pedido a pedido.</p>
