@@ -1,7 +1,9 @@
 // Transforma um dia coletado nos KPIs, rankings, orientações e lojas prioritárias do painel e do relatório.
 import { IDS_PRIORITARIAS, LOJAS_ENTREGADORES, PGM_PONTA, PRAZO_MOD, ORDEM_MOD, P, tempoOtd, noPrazo } from './coletor.mjs';
 
-export const PRIORITARIAS = ['611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7190', '715', '7060'];
+export const PRIORITARIAS = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '715', '7515', '283', '51', '237', '7192', '1408', '1268', '616', '649', '7190', '7272', '938', '611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7060'];
+// 2º player: as 15 lojas da planilha Filiais_16_dados_loja (07/12/2026), sem a 33 Horizonte; também são prioritárias
+export const PLAYER2 = ['611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7190', '715', '7060'];
 const MIN_DEMANDA_TAXA = 10;   // volume mínimo para taxa e tempo médio entrarem em ranking ou orientação
 const TOP = 10;
 // Folga das comparações com prazo: os tempos de cada pedido são gravados com 3 casas (0,06 s), então

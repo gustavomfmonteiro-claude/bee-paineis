@@ -118,6 +118,7 @@ td.forte{color:var(--ink);font-weight:600}
 td.txt,th.txt{text-align:left;white-space:normal}
 #corpoEnt td.loja{min-width:0}
 .star{color:var(--bee);margin-left:4px}
+.p2{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;font:600 9.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:#3DD6F5;border:1px solid rgba(61,214,245,.45);background:rgba(61,214,245,.10);vertical-align:1px;white-space:nowrap}
 .barra{display:block;height:3px;border-radius:2px;background:var(--panel3);margin-top:4px;min-width:64px}
 .barra i{display:block;height:100%;border-radius:2px;background:var(--bee)}
 
@@ -738,8 +739,11 @@ function chipOtd(v) {
   if (v >= 70) return '<span class="chip med">Atenção</span>';
   return '<span class="chip mau">Crítico</span>';
 }
-const nomeLoja = (l) => `${l.num ? esc(l.num) + ' · ' : ''}${esc(l.bairro)}<small>${l.band}</small>${PRIO.includes(l.num) ? '<span class="star" title="Loja prioritária">★</span>' : ''}`;
-const PRIO = ['611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7190', '715', '7060'];
+const nomeLoja = (l) => `${l.num ? esc(l.num) + ' · ' : ''}${esc(l.bairro)}<small>${l.band}</small>${PRIO.includes(l.num) ? '<span class="star" title="Loja prioritária">★</span>' : ''}${selo2(l.num)}`;
+const PRIO = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '715', '7515', '283', '51', '237', '7192', '1408', '1268', '616', '649', '7190', '7272', '938', '611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7060'];
+// 2º player (07/12/2026): também são prioritárias, com o selo próprio
+const P2 = ['611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7190', '715', '7060'];
+const selo2 = (n) => (P2.includes(String(n)) ? '<span class="p2" title="Loja 2º player">2º player</span>' : '');
 const LISTA_PRIO = `${PRIO.slice(0, -1).join(', ')} e ${PRIO[PRIO.length - 1]}`;
 
 // Filtro De/Até: vazio = dia mais recente, ao vivo. Período soma os dias que o painel tem gravados.
@@ -1162,7 +1166,7 @@ function htmlDelta(pct, dif) {
   return `<span class="delta ${pct > 0 ? 'sobe' : 'desce'}">${v}</span>`;
 }
 function linhasEvo(lista) {
-  return lista.map((l) => `<tr><td class="loja">${l.num ? esc(l.num) + ' · ' : ''}${esc(l.bairro)}<small>${l.band}</small>${l.prio ? '<span class="star" title="Loja prioritária">★</span>' : ''}</td><td class="forte">${num(l.dem)}</td><td>${num(l.base)}</td><td>${sinal(l.dif)}</td><td>${l.base ? htmlDelta(l.pct, l.dif) : (l.dem ? 'sem pedidos antes' : '—')}</td><td>${pc(l.taxaCanc)}</td></tr>`).join('');
+  return lista.map((l) => `<tr><td class="loja">${l.num ? esc(l.num) + ' · ' : ''}${esc(l.bairro)}<small>${l.band}</small>${l.prio ? '<span class="star" title="Loja prioritária">★</span>' : ''}${selo2(l.num)}</td><td class="forte">${num(l.dem)}</td><td>${num(l.base)}</td><td>${sinal(l.dif)}</td><td>${l.base ? htmlDelta(l.pct, l.dif) : (l.dem ? 'sem pedidos antes' : '—')}</td><td>${pc(l.taxaCanc)}</td></tr>`).join('');
 }
 const CAB_EVO = '<thead><tr><th>Loja</th><th>Agora</th><th>Antes</th><th>Diferença</th><th>Variação</th><th>% canc.</th></tr></thead>';
 function corpoTodasEvo(v) {
@@ -1777,7 +1781,7 @@ function seletorLojas(lojas) {
     <span class="fp-rot">Lojas</span>
     <div class="pk2-linha">
       <button type="button" class="pk2-abre" data-pk="abrir" aria-expanded="${pkAberto}"><span>${resumo}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-      <button type="button" class="pk-bt${todasPrio ? ' ativo' : ''}" data-pk="prio">Todas as prioritárias (${num(prio.length)})</button>
+      <button type="button" class="pk-bt${todasPrio ? ' ativo' : ''}" data-pk="prio">Todas as prioritárias (${num(prio.length)})</button><button type="button" class="pk-bt" data-pk="p2">2º player (${num(a.lojas.filter((x) => P2.includes(x.num)).length)})</button>
       <button type="button" class="pk-bt${!ap.length ? ' ativo' : ''}" data-pk="limpar">Grupo inteiro</button>
     </div>
     <div class="pk2-pop"${pkAberto ? '' : ' hidden'}>
@@ -1791,9 +1795,9 @@ function seletorLojas(lojas) {
 function listaLojasPk(a) {
   const f = pkBusca.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const ok = (l) => !f || `${l.num} ${l.bairro} ${l.nome || ''}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(f);
-  const linha = (l) => `<label class="pk-item${l.prio ? ' prio' : ''}"><input type="checkbox" data-pk-id="${l.id}"${pkPend.has(l.id) ? ' checked' : ''}><b>${esc(l.num || '—')}</b> · ${esc(l.bairro)} <small>${l.band}</small>${l.prio ? '<span class="star">★</span>' : ''}<em>${num(l.dem)} ped.</em></label>`;
-  const p = a.lojas.filter((l) => l.prio && ok(l)), d = a.lojas.filter((l) => !l.prio && ok(l));
-  return (p.length ? `<div class="pk-grupo">Lojas prioritárias</div>${p.map(linha).join('')}` : '') + (d.length ? `<div class="pk-grupo">Demais lojas, da maior demanda para a menor</div>${d.map(linha).join('')}` : '') || '<p class="vazio">Nenhuma loja com esse nome ou número.</p>';
+  const linha = (l) => `<label class="pk-item${l.prio ? ' prio' : ''}"><input type="checkbox" data-pk-id="${l.id}"${pkPend.has(l.id) ? ' checked' : ''}><b>${esc(l.num || '—')}</b> · ${esc(l.bairro)} <small>${l.band}</small>${l.prio ? '<span class="star">★</span>' : ''}${selo2(l.num)}<em>${num(l.dem)} ped.</em></label>`;
+  const p = a.lojas.filter((l) => l.prio && !P2.includes(l.num) && ok(l)), p2 = a.lojas.filter((l) => P2.includes(l.num) && ok(l)), d = a.lojas.filter((l) => !l.prio && !P2.includes(l.num) && ok(l));
+  return (p.length ? `<div class="pk-grupo">Lojas prioritárias</div>${p.map(linha).join('')}` : '') + (p2.length ? `<div class="pk-grupo">Lojas prioritárias · 2º player</div>${p2.map(linha).join('')}` : '') + (d.length ? `<div class="pk-grupo">Demais lojas, da maior demanda para a menor</div>${d.map(linha).join('')}` : '') || '<p class="vazio">Nenhuma loja com esse nome ou número.</p>';
 }
 function ligarSeletorLojas(a) {
   const box = document.querySelector(`#${aba === 'evolucao' ? 'evolucao' : 'analise'} .pk2`);
@@ -1807,6 +1811,7 @@ function ligarSeletorLojas(a) {
     const acao = bt.dataset.pk;
     if (acao === 'abrir') { pkAberto = !pkAberto; if (!pkAberto) pkPend = new Set(lojasSel); redesenhar(); if (pkAberto) $('#pkBusca')?.focus(); }
     if (acao === 'prio') { pkPend = new Set(a.lojas.filter((x) => x.prio).map((x) => x.id)); aplicarLojas(); }
+    if (acao === 'p2') { pkPend = new Set(a.lojas.filter((x) => P2.includes(x.num)).map((x) => x.id)); aplicarLojas(); }
     if (acao === 'limpar') { pkPend = new Set(); aplicarLojas(); }
     if (acao === 'nenhuma') { pkPend = new Set(); redesenhar(); }
     if (acao === 'aplicar') aplicarLojas();
@@ -1942,7 +1947,7 @@ function desenharEvo() {
   const elegiveis = base.filter((l) => l.u && l.a2 && Math.max(media(l.u), media(l.a2)) >= MIN);
   const ganhos = [...elegiveis].filter((l) => l.dif > 0).sort((a, b) => b.dif - a.dif).slice(0, 10);
   const perdas = [...elegiveis].filter((l) => l.dif < 0).sort((a, b) => a.dif - b.dif).slice(0, 10);
-  const nomeL = (l) => `<td class="loja">${l.prio ? '<span class="star">★</span> ' : ''}${esc(l.num || '—')} · ${esc(l.bairro)}<small>${l.band}</small></td>`;
+  const nomeL = (l) => `<td class="loja">${l.prio ? '<span class="star">★</span> ' : ''}${esc(l.num || '—')} · ${esc(l.bairro)}<small>${l.band}</small>${selo2(l.num)}</td>`;
   const linhaRank = (l) => `<tr class="${l.prio ? 'prio-l' : ''}" data-evo-loja="${l.id}">${nomeL(l)}<td>${num(Math.round(media(l.a2) * 10) / 10)}</td><td class="forte">${num(Math.round(media(l.u) * 10) / 10)}</td><td>${l.dif > 0 ? '+' : ''}${num(l.dif)}</td><td>${delta(l.varia)}</td></tr>`;
   const cabRank = `<thead><tr><th class="l">Loja</th><th>Antes<small class="b">pedidos/dia</small></th><th>Agora<small class="b">pedidos/dia</small></th><th>Diferença</th><th>Variação</th></tr></thead>`;
 
@@ -1978,7 +1983,7 @@ function desenharEvo() {
       <div class="duo"><div><h3 class="sub-h">Maiores aumentos</h3>${ganhos.length ? `<div class="rolagem"><table class="rank-evo">${cabRank}<tbody>${ganhos.map(linhaRank).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma loja cresceu.</p>'}</div>
         <div><h3 class="sub-h">Maiores quedas</h3>${perdas.length ? `<div class="rolagem"><table class="rank-evo">${cabRank}<tbody>${perdas.map(linhaRank).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma loja caiu.</p>'}</div></div></section>
     <section><h2>Lojas prioritárias em destaque</h2><p class="nota">Pedidos de cada prioritária ${ultN.length === per.length ? 'em todos os períodos' : `nos últimos ${num(ultN.length)} períodos`}; o fundo cresce com o volume. Variação pela média por dia.</p>
-      <div class="rolagem"><table class="prio-evo"><thead><tr><th class="l">Loja prioritária</th>${ultN.map(thPer).join('')}<th>Total</th><th>Cancelamento</th><th>Último × anterior</th></tr></thead><tbody>${prioL.map((l) => `<tr class="${sel.includes(l.id) ? 'sel' : ''}" data-evo-loja="${l.id}"><td class="loja"><span class="star">★</span> ${esc(l.num)} · ${esc(l.bairro)}<small>${l.band}</small>${sel.includes(l.id) ? '<span class="tag" style="margin-left:6px">na seleção</span>' : ''}</td>${ultN.map((u) => celP(l, u)).join('')}<td class="forte">${num(l.tot)}</td><td>${pc(pctx(l.totC, l.tot))}</td><td>${delta(l.varia)}</td></tr>`).join('')}</tbody></table></div></section>
+      <div class="rolagem"><table class="prio-evo"><thead><tr><th class="l">Loja prioritária</th>${ultN.map(thPer).join('')}<th>Total</th><th>Cancelamento</th><th>Último × anterior</th></tr></thead><tbody>${prioL.map((l) => `<tr class="${sel.includes(l.id) ? 'sel' : ''}" data-evo-loja="${l.id}"><td class="loja"><span class="star">★</span> ${esc(l.num)} · ${esc(l.bairro)}<small>${l.band}</small>${selo2(l.num)}${sel.includes(l.id) ? '<span class="tag" style="margin-left:6px">na seleção</span>' : ''}</td>${ultN.map((u) => celP(l, u)).join('')}<td class="forte">${num(l.tot)}</td><td>${pc(pctx(l.totC, l.tot))}</td><td>${delta(l.varia)}</td></tr>`).join('')}</tbody></table></div></section>
     <section><details data-chave="evo-todas"><summary>Ver todas as ${num(base.length)} lojas${sel.length ? ' escolhidas' : ''}, período a período</summary>
       <p><input id="buscaEvo" type="search" placeholder="Buscar loja por número ou bairro" aria-label="Buscar loja" value="${esc(evoTodas)}"></p>
       <div class="rolagem"><table class="prio-evo"><thead><tr><th class="l">Loja</th>${ultN.map(thPer).join('')}<th>Total</th><th>Último × anterior</th></tr></thead><tbody>${todas.map((l) => `<tr class="${l.prio ? 'prio-l' : ''}" data-evo-loja="${l.id}">${nomeL(l)}${ultN.map((u) => { const x = l.pp.find((y) => y.k === u.k); return `<td>${num(x?.dem || 0)}</td>`; }).join('')}<td class="forte">${num(l.tot)}</td><td>${delta(l.varia)}</td></tr>`).join('')}</tbody></table></div></details></section>`;
@@ -2248,7 +2253,7 @@ function desenharCanc() {
 
   // ranking das lojas (grupo): clicar escolhe a loja
   const ranking = daLoja ? '' : `<section><h2>Lojas que mais cancelam</h2><p class="nota">As 20 lojas com mais cancelamentos no período. Clique numa loja para abrir a análise dela.</p>
-    <div class="rolagem"><table><thead><tr><th>Loja</th><th>Pedidos</th><th>Cancelados</th><th>Taxa</th><th>Operacional</th><th>Menos de ${mb} min</th><th>Antes do aceite</th><th class="txt">Principal motivo</th></tr></thead><tbody>${a.ranking.map((l) => `<tr class="clica" data-loja="${l.id}"><td class="loja">${esc(l.num)} · ${esc(l.bairro)}<small>${l.band}</small>${l.prio ? '<span class="star">★</span>' : ''}</td><td>${num(l.dem)}</td><td class="forte">${num(l.canc)}</td><td class="forte">${pc(l.taxa)}</td><td>${pc(l.pctOp)}</td><td>${pc(l.pctC5)}</td><td>${pc(l.pctAntes)}</td><td class="txt">${l.principal ? `${esc(l.principal.motivo)} (${num(l.principal.n)})` : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
+    <div class="rolagem"><table><thead><tr><th>Loja</th><th>Pedidos</th><th>Cancelados</th><th>Taxa</th><th>Operacional</th><th>Menos de ${mb} min</th><th>Antes do aceite</th><th class="txt">Principal motivo</th></tr></thead><tbody>${a.ranking.map((l) => `<tr class="clica" data-loja="${l.id}"><td class="loja">${esc(l.num)} · ${esc(l.bairro)}<small>${l.band}</small>${l.prio ? '<span class="star">★</span>' : ''}${selo2(l.num)}</td><td>${num(l.dem)}</td><td class="forte">${num(l.canc)}</td><td class="forte">${pc(l.taxa)}</td><td>${pc(l.pctOp)}</td><td>${pc(l.pctC5)}</td><td>${pc(l.pctAntes)}</td><td class="txt">${l.principal ? `${esc(l.principal.motivo)} (${num(l.principal.n)})` : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
 
   const lista = a.lista.length ? `<section><details data-chave="canc-lista"${daLoja ? ' open' : ''}><summary>${a.listaCortada ? `Ver os ${num(a.lista.length)} mais recentes de ${num(r.canc)} cancelamentos` : `Ver os ${num(a.lista.length)} cancelamentos, um a um`}</summary><div class="rolagem"><table><thead><tr><th>Data</th><th>Hora</th>${daLoja ? '' : '<th class="txt">Loja</th>'}<th class="txt">Modalidade</th><th>Min de busca</th><th>Min desde a criação</th><th class="txt">Fase</th><th class="txt">Motivo</th><th class="txt">Tipo</th><th>Pedido</th></tr></thead><tbody>${a.lista.map((x) => `<tr><td>${dataBr(x.dia).slice(0, 5)}</td><td class="forte">${esc(x.h)}</td>${daLoja ? '' : `<td class="txt">${esc(x.loja)} · ${esc(x.bairro)}</td>`}<td class="txt">${esc(x.mod || '—')}</td><td${x.minBusca != null && x.minBusca < a.minBusca ? ' class="quente"' : ''}>${min(x.minBusca)}</td><td>${min(x.minCriacao)}</td><td class="txt">${esc(x.fase)}</td><td class="txt">${esc(x.motivo)}</td><td class="txt">${x.op ? '<span class="tag" style="margin:0">Operacional</span>' : 'Não operacional'}</td><td>${esc(x.id)}</td></tr>`).join('')}</tbody></table></div></details></section>` : '';
 
@@ -2321,7 +2326,7 @@ function desenharVisitas() {
   // próximas visitas: não visitadas com mais cancelamento no período
   const sugest = [...nao].filter((l) => l.dem).sort((a, b) => b.canc - a.canc || (b.taxaCanc || 0) - (a.taxaCanc || 0)).slice(0, 20);
   const linhaNum = (l) => `<td>${num(l.dem)}</td><td class="forte">${num(l.canc)}</td><td>${pc(l.taxaCanc)}</td><td>${pc(l.pctOp)}</td><td>${pc(l.otd)}</td>`;
-  const nomeL = (l) => `<td class="loja">${l.num ? esc(l.num) + ' · ' : ''}${esc(l.bairro)}<small>${l.band}</small>${l.prio ? '<span class="star" title="Loja prioritária">★</span>' : ''}</td>`;
+  const nomeL = (l) => `<td class="loja">${l.num ? esc(l.num) + ' · ' : ''}${esc(l.bairro)}<small>${l.band}</small>${l.prio ? '<span class="star" title="Loja prioritária">★</span>' : ''}${selo2(l.num)}</td>`;
   const cabNum = '<th>Pedidos</th><th>Cancelados</th><th>Taxa</th><th>Operacional</th><th>OTD</th>';
   const proximas = `<section><h2>Próximas visitas sugeridas</h2><p class="nota">Lojas ainda não visitadas com mais cancelamentos em ${faixa} (período da barra acima). Operacional = falta ou problema do entregador.</p>
     ${sugest.length ? `<div class="rolagem"><table><thead><tr><th>Loja</th>${cabNum}</tr></thead><tbody>${sugest.map((l) => `<tr>${nomeL(l)}${linhaNum(l)}</tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma loja não visitada com pedidos no período.</p>'}</section>`;
@@ -2427,7 +2432,7 @@ function desenharBlack() {
     return `<section><div class="topo-sec"><h2>${titulo}<span class="cont">${num(ls.length)}</span></h2><span class="sub">da maior para a menor quantidade de pedidos no app</span></div>
       <div class="rolagem"><table><thead><tr><th class="l">Loja</th><th class="txt">GR</th><th>Volumetria</th><th>Média/dia</th><th>Base 8 dias</th><th>Extras</th><th>Cobertos por fixo</th><th>No app</th><th>Despesa</th><th class="sep">Bee habitual</th><th>Previsão Bee</th><th>Bee na semana</th><th>Alcance</th></tr></thead><tbody>${lin.map((l) => {
         const nm = String(l.lojaBee || '').match(/^\s*(\d+)\s*-\s*(PAGUE MENOS|EXTRAFARMA)\s*-\s*(.+)$/i);
-        return `<tr><td class="loja">${esc(l.filial)} · ${esc(nm ? nm[3] : l.lojaBee)}<small>${l.band}</small>${PRIO.includes(String(l.filial)) ? '<span class="star" title="Loja prioritária">★</span>' : ''}</td><td class="txt">${esc(l.gr)}</td><td>${num(l.volumetria)}</td><td>${num(Math.round(l.mediaDia * 10) / 10)}</td><td>${num(Math.round(l.base))}</td><td>${num(Math.round(l.extras))}</td><td>${num(l.cobertosFixo)}</td><td class="forte">${num(l.app)}</td><td>${brl(l.despesa)}</td><td class="sep">${num(l.beeBase)}</td><td>${num(l.previstoBee)}</td><td class="forte">${num(l.beeSemana)}</td><td>${j.estado === 'antes' ? '—' : `${pc(p(l.beeSemana, l.previstoBee))} ${chipR(l)}`}</td></tr>`;
+        return `<tr><td class="loja">${esc(l.filial)} · ${esc(nm ? nm[3] : l.lojaBee)}<small>${l.band}</small>${PRIO.includes(String(l.filial)) ? '<span class="star" title="Loja prioritária">★</span>' : ''}${selo2(l.filial)}</td><td class="txt">${esc(l.gr)}</td><td>${num(l.volumetria)}</td><td>${num(Math.round(l.mediaDia * 10) / 10)}</td><td>${num(Math.round(l.base))}</td><td>${num(Math.round(l.extras))}</td><td>${num(l.cobertosFixo)}</td><td class="forte">${num(l.app)}</td><td>${brl(l.despesa)}</td><td class="sep">${num(l.beeBase)}</td><td>${num(l.previstoBee)}</td><td class="forte">${num(l.beeSemana)}</td><td>${j.estado === 'antes' ? '—' : `${pc(p(l.beeSemana, l.previstoBee))} ${chipR(l)}`}</td></tr>`;
       }).join('') || '<tr><td colspan="13" class="vazio">Nenhuma loja encontrada.</td></tr>'}</tbody></table></div></section>`;
   };
 

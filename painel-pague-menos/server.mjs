@@ -455,7 +455,7 @@ function montarVisitas(dePedido, atePedido) {
   const visit = new Map(VISITAS.visitadas.map((v) => [String(v.id), v]));
   const inativas = new Set(VISITAS.inativas.map(String));
   const ids = [...new Set([...LOJAS_CADASTRO.map(String), ...visit.keys()])].filter((id) => !inativas.has(id));
-  const PRIO = ['611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7190', '715', '7060'];
+  const PRIO = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '715', '7515', '283', '51', '237', '7192', '1408', '1268', '616', '649', '7190', '7272', '938', '611', '7201', '912', '7357', '1482', '47', '843', '25', '850', '7207', '31', '7137', '7060'];
   const lojas = ids.map((id) => {
     const n = nomes[id] || 'Loja ' + id, m = n.match(/^\s*(\d+)\s*-\s*(PAGUE MENOS|EXTRAFARMA)\s*-\s*(.+?)\s*$/i);
     const l = linha[id], v = visit.get(id);
