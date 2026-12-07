@@ -639,3 +639,46 @@ export function analisarCancelamentos(dias, loja, catalogo = {}) {
     lista, listaCortada: cancs.length > LIMITE_LISTA, pendentes: cancs.filter((c) => c.pendente).length,
   };
 }
+
+// Dia só com uma modalidade: refeito a partir dos pedidos gravados (P) e dos cancelamentos (md).
+// Os contadores das lojas não guardam a modalidade, mas cada pedido guarda. Com `mod` vazio, refaz o dia inteiro
+// (usado para conferir que a remontagem bate com o dia original).
+const META_PONTA = 15; // mesma referência de 15 min de cada ponta do coletor
+export function filtrarModalidade(d, mod) {
+  if (!Array.isArray(d.pedidos)) return d;
+  const ok = (m) => !mod || m === mod;
+  const nomes = Object.fromEntries(Object.entries(d.lojas).map(([id, l]) => [id, l.n]));
+  const lojas = {}, horas = Array.from({ length: 24 }, () => [0, 0, 0]);
+  const nova = (id) => (lojas[id] ||= { n: nomes[id] || 'Loja ' + id, dem: 0, fin: 0, canc: 0, and: 0, acSoma: 0, acN: 0, ac5: 0, semAceite: 0, direto: 0, c05: 0, cOp: 0,
+    otdN: 0, p1On: 0, p2On: 0, geralOn: 0, p1Soma: 0, p2Soma: 0, h: Array(24).fill(0), m: {} });
+  for (const r of d.pedidos) {
+    if (!ok(r[P.mod])) continue;
+    const l = nova(r[P.loja]), h = Number(String(r[P.hora]).slice(0, 2)) || 0, st = r[P.st];
+    const M = (l.m[r[P.mod]] ||= { dem: 0, fin: 0, canc: 0, n: 0, on: 0, soma: 0 });
+    l.dem++; l.h[h]++; horas[h][0]++; M.dem++;
+    if (r[P.aceite] != null) { l.acSoma += r[P.aceite]; l.acN++; if (r[P.aceite] <= 5 + EPS) l.ac5++; }
+    if (r[P.semBusca]) l.direto++;
+    if (st === 'F') {
+      l.fin++; horas[h][1]++; M.fin++;
+      const prazo = PRAZO_MOD[r[P.mod]], t = r[P.total];
+      if (prazo && t != null) { M.n++; M.soma += t; if (t <= prazo + EPS) M.on++; }
+      const a = r[P.p1], b = r[P.p2];
+      if (a != null && b != null) {
+        l.otdN++; l.p1Soma += a; l.p2Soma += b;
+        if (a <= META_PONTA + EPS) l.p1On++;
+        if (b <= META_PONTA + EPS) l.p2On++;
+        if (a + b <= 2 * META_PONTA + EPS) l.geralOn++;
+      }
+    } else if (st === 'C') {
+      l.canc++; horas[h][2]++; M.canc++;
+    } else l.and++;
+  }
+  const cancs = d.cancs.filter((c) => ok(c.md));
+  for (const c of cancs) {
+    const l = nova(c.l);
+    if (c.min != null && c.min <= 5) l.c05++;
+    if (c.op) l.cOp++;
+    if (c.f === 'Antes do aceite') l.semAceite++;
+  }
+  return { ...d, lojas, horas, cancs, pedidos: d.pedidos.filter((r) => ok(r[P.mod])), modalidade: mod || null };
+}

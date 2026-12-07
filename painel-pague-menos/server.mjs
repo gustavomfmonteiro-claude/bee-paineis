@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { configurar, coletar, entregadoresProximos, IDS_PRIORITARIAS, lerBuscando, lerEntregadores, pedidoBuscando, temAcesso, VERSAO_DIA } from './coletor.mjs';
-import { analisarCancelamentos, analisarDia, analisarLojas, evolucao, PRAZO_CLIENTE, PRIORITARIAS, rankingEntregadores, somarDias } from './analise.mjs';
+import { configurar, coletar, entregadoresProximos, IDS_PRIORITARIAS, lerBuscando, lerEntregadores, ORDEM_MOD, P, pedidoBuscando, PRAZO_MOD, temAcesso, VERSAO_DIA } from './coletor.mjs';
+import { analisarCancelamentos, analisarDia, analisarLojas, evolucao, filtrarModalidade, PRAZO_CLIENTE, PRIORITARIAS, rankingEntregadores, somarDias } from './analise.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 let arqEnv = '';
@@ -190,6 +190,7 @@ async function conferir(tentativa = 0) {
     fs.writeFileSync(ARQ_COLETAS, JSON.stringify(coletas));
     log(`conferência ok: ${r.pedidos} pedidos em ${r.segundos} s · ${r.reqs.total} requisições`);
     agendarConferencia();
+    setTimeout(relerAbertos, 60e3);
   } catch (e) {
     log('conferência falhou:', String(e?.message || e).slice(0, 160));
     if (tentativa < 4) setTimeout(() => conferir(tentativa + 1), 15 * 60e3);
@@ -234,6 +235,29 @@ async function completarHistorico() {
       log(`histórico: ${dia} lido · ${r.pedidos} pedidos · ${r.reqs.total} requisições (motivos ${r.reqs.motivos})`);
     } catch (e) {
       log(`histórico: ${dia} falhou:`, String(e?.message || e).slice(0, 160));
+    } finally {
+      lendo = false;
+      emitir();
+    }
+    if (indicadoresPendentes) await lerIndicadores();
+  }
+}
+
+// O dia é fechado às 04:00 do dia seguinte, e entrega econômica (D+1) ainda pode estar em andamento nessa hora.
+// Dia com pedido em aberto é relido uma única vez, quando já passaram 2 dias, para gravar o desfecho.
+async function relerAbertos() {
+  const limite = somaDias(hoje(), -2);
+  const dias = Object.values(historico).filter((d) => d.fechado && d.dia <= limite
+    && String(d.lido_em || '') < somaDias(d.dia, 2) + 'T03:00:00Z'
+    && Object.values(d.lojas).some((l) => l.dem > l.fin + l.canc)).map((d) => d.dia).sort().reverse();
+  for (const dia of dias) {
+    while (lendo) await new Promise((s) => setTimeout(s, 5000));
+    lendo = true;
+    try {
+      const r = await coletar([{ dia, fechado: true }], gravarDia, idsDoGrupo());
+      log(`desfecho: ${dia} relido · ${r.pedidos} pedidos · ${r.reqs.total} requisições`);
+    } catch (e) {
+      log(`desfecho: ${dia} falhou:`, String(e?.message || e).slice(0, 160));
     } finally {
       lendo = false;
       emitir();
@@ -304,13 +328,16 @@ function comNomePrioritarias(a) {
   return a;
 }
 
-function montarDados(diaPedido, dePedido, atePedido) {
+function montarDados(diaPedido, dePedido, atePedido, modPedido) {
+  // mod: só os pedidos de uma modalidade (Super Expressa, Expressa, Econômica); vazio = todas
+  const mod = ORDEM_MOD.includes(modPedido) ? modPedido : null;
+  const dDe = (d) => (mod ? filtrarModalidade(historico[d], mod) : historico[d]);
   const lista = Object.keys(historico).sort().reverse();
   let de = ehData(dePedido) ? dePedido : null, ate = ehData(atePedido) ? atePedido : null;
   if (de && ate && de > ate) [de, ate] = [ate, de];
   const noPeriodo = de || ate ? lista.filter((d) => (!de || d >= de) && (!ate || d <= ate)).reverse() : [];
   const dia = historico[diaPedido] ? diaPedido : lista[0];
-  const base = noPeriodo.length ? somarDias(noPeriodo.map((d) => historico[d])) : dia ? historico[dia] : null;
+  const base = noPeriodo.length ? somarDias(noPeriodo.map(dDe)) : dia ? dDe(dia) : null;
   // o dia lido pela leitura ao vivo vale sobre o histórico carregado antes
   const porDia = { ...entregadoresHist.dias };
   for (const [d, h] of Object.entries(historico)) if (h.entregadores) porDia[d] = h.entregadores;
@@ -319,6 +346,7 @@ function montarDados(diaPedido, dePedido, atePedido) {
     dias: lista.map((d) => ({ dia: d, fechado: !!historico[d].fechado })),
     atual: base ? comNomePrioritarias(analisarDia(base)) : null,
     periodoPedido: de || ate ? { de, ate, vazio: !noPeriodo.length } : null,
+    modalidade: mod,
     entregadores: rankingEntregadores(porDia, hoje()),
     coletas: [...coletas].reverse().slice(0, 15),
     uso, kpiMinutos: KPI_MS / 60e3, buscaSegundos: BUSCA_MS / 1000,
@@ -417,6 +445,39 @@ function montarBlack() {
 
 // Evolução da demanda: pedidos, finalizadas e canceladas de cada loja, dia a dia, no período do filtro.
 // A página agrupa por dia, semana, quinzena ou mês e calcula crescimento e queda; aqui só os contadores.
+// Mês a mês, por loja: [pedidos, finalizadas, canceladas, depois, por modalidade, pedidos, finalizadas, canceladas,
+// base do OTD, no prazo Bee, no prazo do cliente]. O resumo de cada dia fica em memória até o dia ser relido.
+const EPS_OTD = 0.0011; // os tempos são gravados com 3 casas
+const resumoDia = new Map();
+function resumirDia(d) {
+  const guardado = resumoDia.get(d.dia);
+  if (guardado?.fonte === d) return guardado.lojas;
+  const lojas = {};
+  for (const r of d.pedidos || []) {
+    const x = (lojas[r[P.loja]] ||= Array(3 + 6 * ORDEM_MOD.length).fill(0));
+    const f = r[P.st] === 'F', c = r[P.st] === 'C', k = ORDEM_MOD.indexOf(r[P.mod]);
+    x[0]++; if (f) x[1]++; else if (c) x[2]++;
+    if (k < 0) continue;
+    const b = 3 + 6 * k, bee = PRAZO_MOD[r[P.mod]], cli = PRAZO_CLIENTE[r[P.mod]], t = r[P.total];
+    x[b]++; if (f) x[b + 1]++; else if (c) x[b + 2]++;
+    if (f && bee && t != null) { x[b + 3]++; if (t <= bee + EPS_OTD) x[b + 4]++; if (t <= cli + EPS_OTD) x[b + 5]++; }
+  }
+  resumoDia.set(d.dia, { fonte: d, lojas });
+  return lojas;
+}
+function montarMensal() {
+  const meses = {}, lojas = {};
+  for (const dia of Object.keys(historico).sort()) {
+    const m = (meses[dia.slice(0, 7)] ||= { mes: dia.slice(0, 7), de: dia, ate: dia, dias: 0 });
+    m.ate = dia; m.dias++;
+    for (const [id, v] of Object.entries(resumirDia(historico[dia]))) {
+      const x = ((lojas[id] ||= {})[m.mes] ||= Array(v.length).fill(0));
+      for (let i = 0; i < v.length; i++) x[i] += v[i];
+    }
+  }
+  return { meses: Object.values(meses), mods: ORDEM_MOD.map((m) => ({ mod: m, bee: PRAZO_MOD[m] || null, cliente: PRAZO_CLIENTE[m] || null })), lojas };
+}
+
 const PRIO_NUMS = () => new Set(PRIORITARIAS);
 function montarEvoLojas(dePedido, atePedido) {
   const lista = Object.keys(historico).sort();
@@ -434,6 +495,7 @@ function montarEvoLojas(dePedido, atePedido) {
   const info = (id) => { const n = cat[id] || 'Loja ' + id, m = n.match(/^\s*(\d+)\s*-\s*(PAGUE MENOS|EXTRAFARMA)\s*-\s*(.+?)\s*$/i); return { id, nome: n, num: m ? m[1] : '', band: /EXTRAFARMA/i.test(n) ? 'EF' : 'PM', bairro: m ? m[3] : n, prio: m ? prio.has(m[1]) : false }; };
   for (const id of IDS_PRIORITARIAS) lojas[id] ||= { dem: Array(dias.length).fill(0), fin: Array(dias.length).fill(0), canc: Array(dias.length).fill(0) };
   return JSON.stringify({ gerado_em: new Date().toISOString(), hoje: hoje(), dias, primeiro: lista[0] || null,
+    mensal: montarMensal(),
     lojas: Object.entries(lojas).map(([id, x]) => ({ ...info(id), ...x })) });
 }
 
@@ -454,7 +516,7 @@ http.createServer((req, res) => {
   }
   if (url.pathname === '/api/dados') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    return res.end(montarDados(url.searchParams.get('dia'), url.searchParams.get('de'), url.searchParams.get('ate')));
+    return res.end(montarDados(url.searchParams.get('dia'), url.searchParams.get('de'), url.searchParams.get('ate'), url.searchParams.get('mod')));
   }
   if (url.pathname === '/api/lojas') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -556,6 +618,7 @@ http.createServer((req, res) => {
   setInterval(lerIndicadores, KPI_MS);
   await atualizarVersao();
   await completarHistorico();
+  relerAbertos();
   await completarEntregadores();
   setInterval(completarEntregadores, 6 * 3600e3).unref();
 });

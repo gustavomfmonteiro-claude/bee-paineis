@@ -400,6 +400,8 @@ section.hud::after{bottom:-1px;right:-1px;border-left:0;border-top:0;border-bott
 .pk2-pop[hidden]{display:none}
 .pk2-pop .pk-lista{max-height:320px}
 table.rank-evo tr,table.prio-evo tr{cursor:pointer}
+table.mensal td.loja{white-space:nowrap;text-transform:capitalize}table.mensal td.loja small{text-transform:none}
+small.mv{color:var(--ink3);white-space:nowrap}small.mv.bom{color:var(--ok)}small.mv.ruim{color:var(--bad)}
 tr.prio-l td.loja{box-shadow:inset 3px 0 0 var(--bee)}
 .picker{margin-top:10px;display:grid;gap:8px}
 .pk-topo{display:flex;align-items:baseline;gap:10px}.pk-topo .fp-rot{margin:0}
@@ -502,6 +504,10 @@ header.topo .marca{display:flex;align-items:center;gap:14px;flex-wrap:nowrap;min
 .fp-presets button:hover{color:var(--ink);border-color:rgba(148,170,196,.45)}
 .fp-presets button[aria-pressed="true"]{color:#10130A;background:var(--bee);border-color:var(--bee);font-weight:600}
 .fp-datas{display:flex;gap:10px;flex-wrap:wrap}
+#fpMod[hidden]{display:none}
+.fp-mod button{display:inline-flex;align-items:center;gap:7px}.fp-mod button i{width:9px;height:9px;border-radius:50%;flex:none}
+.fp-mod button[aria-pressed="true"] i{box-shadow:0 0 0 2px rgba(16,19,10,.55)}
+.mod-aviso{display:flex;align-items:center;gap:10px}.mod-aviso span{flex:1}.mod-aviso b{display:inline;color:var(--ink)}.mod-aviso>i{width:11px;height:11px;border-radius:50%;flex:none}.mod-aviso .pk-bt{margin-left:auto}
 .fp-resumo{margin-left:auto;text-align:right;color:var(--ink3);font-size:12.5px;line-height:1.4}
 .fp-resumo b{display:block;color:var(--ink);font:600 15px var(--display)}
 @media (max-width:760px){.fp-resumo{margin-left:0;text-align:left}}
@@ -543,6 +549,8 @@ td.quente{color:var(--warn);font-weight:600}
   <div class="filtro-periodo" id="filtroPeriodo" hidden>
     <div><span class="fp-rot">Período</span><div class="fp-presets" role="group" aria-label="Período rápido">
       <button type="button" data-p="hoje">Hoje</button><button type="button" data-p="ontem">Ontem</button><button type="button" data-p="7">7 dias</button><button type="button" data-p="30">30 dias</button><button type="button" data-p="mes">Este mês</button><button type="button" data-p="mesAnt">Mês anterior</button><button type="button" data-p="ano">Este ano</button></div></div>
+    <div id="fpMod"><span class="fp-rot">Modalidade</span><div class="fp-presets fp-mod" role="group" aria-label="Modalidade">
+      <button type="button" data-mod="">Todas</button><button type="button" data-mod="Super Expressa"><i style="background:#3987e5"></i>Super Expressa</button><button type="button" data-mod="Expressa"><i style="background:#d95926"></i>Expressa</button><button type="button" data-mod="Econômica"><i style="background:#199e70"></i>Econômica</button></div></div>
     <div class="fp-datas"><label class="per" for="de">De<input type="date" id="de"></label><label class="per" for="ate">Até<input type="date" id="ate"></label></div>
     <div class="fp-resumo" id="fpResumo"></div>
   </div>
@@ -583,6 +591,8 @@ const PRIO = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '
 const LISTA_PRIO = `${PRIO.slice(0, -1).join(', ')} e ${PRIO[PRIO.length - 1]}`;
 
 // Filtro De/Até: vazio = dia mais recente, ao vivo. Período soma os dias que o painel tem gravados.
+let modSel = '';
+try { modSel = localStorage.getItem('pm-mod') || ''; } catch {}
 let periodo = { de: '', ate: '' }, presetAtivo = 'mes', dadosP = null, dados = null, busca = '', busc = null, periodoEnt = 'd30', filtroCanc = 'todas';
 
 function kpi(rot, val, extra, chip, medidor) {
@@ -1227,11 +1237,15 @@ function desenharGerais() {
   const a = d.atual;
   ctxA = a;
   const abertos = [...document.querySelectorAll('#gerais details[open][data-chave]')].map((x) => x.dataset.chave);
-  $('#gerais').innerHTML = blocoKpis(a) + blocoModalidades(a) + blocoKm(a) + blocoEvolucao() + blocoEntregadores(d) + blocoRankings(a)
+  // com uma modalidade escolhida, saem os blocos que não separam por modalidade (evolução e entregadores)
+  const md = d.modalidade;
+  const faixaMod = md ? `<div class="aviso mod-aviso"><i style="background:${COR[md]}"></i><span><b>Só ${esc(md)}</b> (prazo de ${prazoTxt(md)}): todos os números abaixo contam só essa modalidade. A evolução da demanda e o ranking de entregadores saem porque não são gravados por modalidade.</span><button type="button" class="pk-bt" data-mod-limpar>Ver todas</button></div>` : '';
+  $('#gerais').innerHTML = faixaMod + blocoKpis(a) + blocoModalidades(a) + blocoKm(a) + (md ? '' : blocoEvolucao() + blocoEntregadores(d)) + blocoRankings(a)
     + `<div class="grade2">${blocoMotivos(a)}${blocoHoras(a)}</div>` + blocoBandeiras(a)
     + `<section><h2>Todas as lojas</h2><p class="nota">${num(a.lojas.length)} lojas com pedido ${a.periodo ? 'no período' : 'no dia'}, da maior para a menor demanda.</p><p><input id="busca" type="search" placeholder="Buscar loja por número ou bairro" aria-label="Buscar loja" value="${esc(busca)}"></p><div id="todas">${blocoLojas(a)}</div></section>`
     + regras();
   $('#busca').addEventListener('input', (e) => { busca = e.target.value; $('#todas').innerHTML = blocoLojas(a); });
+  $('#gerais [data-mod-limpar]')?.addEventListener('click', () => document.querySelector('#filtroPeriodo [data-mod=""]').click());
   $('#periodoEnt')?.addEventListener('change', (e) => { periodoEnt = e.target.value; $('#corpoEnt').innerHTML = corpoEntregadores(d.entregadores); });
   for (const c of abertos) document.querySelector(`#gerais details[data-chave="${c}"]`)?.setAttribute('open', '');
   montarGraficos();
@@ -1254,7 +1268,7 @@ async function carregarPeriodo() {
   if (periodoEmVoo) return;
   periodoEmVoo = true;
   try {
-    dadosP = await (await fetch('/api/dados?' + new URLSearchParams({ de: periodo.de, ate: periodo.ate }), { cache: 'no-store' })).json();
+    dadosP = await (await fetch('/api/dados?' + new URLSearchParams({ de: periodo.de, ate: periodo.ate, mod: modSel }), { cache: 'no-store' })).json();
     avisos(); desenharFiltro(); desenharGerais();
   } finally { periodoEmVoo = false; }
 }
@@ -1361,6 +1375,8 @@ function desenharFiltro() {
   for (const el of [$('#de'), $('#ate')]) { el.min = primeiro; el.max = ultimo; }
   if (document.activeElement !== $('#de') && document.activeElement !== $('#ate')) { $('#de').value = periodo.de; $('#ate').value = periodo.ate; }
   for (const b of f.querySelectorAll('[data-p]')) b.setAttribute('aria-pressed', String(b.dataset.p === presetAtivo));
+  $('#fpMod').hidden = aba !== 'gerais'; // só os Dados gerais separam por modalidade
+  for (const b of f.querySelectorAll('[data-mod]')) b.setAttribute('aria-pressed', String(b.dataset.mod === modSel));
   const n = dias.filter((x) => x.dia >= periodo.de && x.dia <= periodo.ate).length;
   const total = periodo.de && periodo.ate ? Math.round((Date.parse(periodo.ate) - Date.parse(periodo.de)) / 86400e3) + 1 : 0;
   $('#fpResumo').innerHTML = periodo.de ? `<b>${periodo.de === periodo.ate ? dataBr(periodo.de) : `${dataBr(periodo.de)} a ${dataBr(periodo.ate)}`}</b>${num(n)} de ${num(total)} ${total === 1 ? 'dia' : 'dias'} com dados${periodo.ate >= hojeFort() ? ' · hoje ao vivo' : ''} · histórico desde ${primeiro ? dataBr(primeiro) : '—'}` : '';
@@ -1368,6 +1384,11 @@ function desenharFiltro() {
 $('#de').addEventListener('change', mudarPeriodo);
 $('#ate').addEventListener('change', mudarPeriodo);
 for (const b of document.querySelectorAll('#filtroPeriodo [data-p]')) b.addEventListener('click', () => aplicarPreset(b.dataset.p));
+for (const b of document.querySelectorAll('#filtroPeriodo [data-mod]')) b.addEventListener('click', () => {
+  modSel = b.dataset.mod;
+  try { localStorage.setItem('pm-mod', modSel); } catch {}
+  desenharFiltro(); carregarPeriodo();
+});
 // WhatsApp: mesma confirmação do Radar, que é quem envia. A janela fica fora do conteúdo redesenhado.
 let zapAlvo = null;
 const redesenhaProx = (id) => { const el = document.getElementById('prox-' + id); if (el) el.innerHTML = corpoProx(id); };
@@ -1584,14 +1605,74 @@ function agruparEvo(dias, gran, campos) {
 // ------------------------------------------------------------ aba Evolução
 // /api/evolucao-lojas: pedidos de cada loja, dia a dia, no período. Agrupa por dia, semana, quinzena ou mês;
 // compara períodos pela média de pedidos por dia (período parcial não parece queda).
-let evoDados = null, evoEmVoo = false, evoTodas = '';
+let evoDados = null, evoCtrl = null, evoTodas = '', evoPrazo = 'bee';
+try { evoPrazo = localStorage.getItem('pm-evo-prazo') === 'cliente' ? 'cliente' : 'bee'; } catch {}
+// Vale sempre o último período pedido: um pedido novo cancela o anterior, e uma leitura parada é abandonada em 30 s.
 async function carregarEvo() {
-  if (evoEmVoo) return;
-  evoEmVoo = true;
-  try { evoDados = await (await fetch('/api/evolucao-lojas?' + new URLSearchParams({ de: periodo.de, ate: periodo.ate }), { cache: 'no-store' })).json(); desenharEvo(); }
-  catch (e) { $('#evolucao').innerHTML = `<section><p class="vazio">Não foi possível carregar a evolução (${esc(e.message)}).</p></section>`; }
-  finally { evoEmVoo = false; }
+  evoCtrl?.abort();
+  const ctrl = (evoCtrl = new AbortController()), prazo = setTimeout(() => ctrl.abort(), 30e3);
+  if (!$('#evolucao').innerHTML) $('#evolucao').innerHTML = '<section><p class="vazio">Carregando a evolução…</p></section>';
+  try {
+    const r = await fetch('/api/evolucao-lojas?' + new URLSearchParams({ de: periodo.de, ate: periodo.ate }), { cache: 'no-store', signal: ctrl.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (ctrl !== evoCtrl) return;
+    evoDados = j;
+    if (!(pkAberto && aba === 'evolucao')) desenharEvo();
+  } catch (e) {
+    if (ctrl !== evoCtrl) return; // substituído por um pedido mais novo
+    console.error('evolução:', e);
+    $('#evolucao').innerHTML = `<section><p class="vazio">Não foi possível carregar a evolução (${esc(e.name === 'AbortError' ? 'o servidor demorou a responder' : e.message)}).</p><p style="text-align:center"><button type="button" class="pk-bt" id="evoDeNovo">Tentar de novo</button></p></section>`;
+    $('#evoDeNovo').addEventListener('click', () => { $('#evolucao').innerHTML = ''; carregarEvo(); });
+  } finally { clearTimeout(prazo); }
 }
+const NOME_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+// Mês a mês das lojas escolhidas (ou do grupo): todo o histórico, sem depender do período da barra.
+function blocoMensal(j, ids, titulo) {
+  const M = j.mensal;
+  if (!M?.meses?.length) return '';
+  const p1 = (n, d) => (d ? Math.round((1000 * n) / d) / 10 : null), d1 = (v) => Math.round(v * 10) / 10;
+  const on = evoPrazo === 'cliente' ? 5 : 4;
+  const alvo = ids.length ? ids : Object.keys(M.lojas);
+  const mods = M.mods.map((m, k) => ({ ...m, b: 3 + 6 * k })).filter((m) => m[evoPrazo]);
+  const linhas = M.meses.map((m) => {
+    const v = [];
+    for (const id of alvo) { const x = M.lojas[id]?.[m.mes]; if (x) x.forEach((n, i) => { v[i] = (v[i] || 0) + n; }); }
+    const g = (i) => v[i] || 0;
+    const mo = mods.map((x) => ({ mod: x.mod, dem: g(x.b), fin: g(x.b + 1), canc: g(x.b + 2), n: g(x.b + 3), on: g(x.b + on) }));
+    const n = mo.reduce((t, x) => t + x.n, 0), ok = mo.reduce((t, x) => t + x.on, 0);
+    const i = Number(m.mes.slice(5)) - 1, ult = new Date(Date.UTC(Number(m.mes.slice(0, 4)), i + 1, 0)).getUTCDate();
+    return { ...m, rot: MESES_C[i], nome: NOME_MES[i], parcial: m.dias < ult || m.ate >= j.hoje, dem: g(0), fin: g(1), canc: g(2), and: g(0) - g(1) - g(2), mo, n, ok, otd: p1(ok, n), taxa: p1(g(2), g(0)) };
+  });
+  const otdM = (x) => p1(x.on, x.n);
+  const varPct = (a, b) => (a && b && b.v / b.d ? d1(100 * ((a.v / a.d) / (b.v / b.d) - 1)) : null);
+  // seta segue o sentido do número; a cor diz se é bom (menos cancelamento é bom)
+  const seta = (v, un, bomSobe) => (v == null ? '' : `<small class="b mv ${Math.abs(v) < (un === '%' ? 1 : 0.1) ? '' : (v > 0) === bomSobe ? 'bom' : 'ruim'}">${v > 0 ? '▲ +' : v < 0 ? '▼ ' : ''}${num(v)}${un}</small>`);
+  const pp = (a, b) => (a == null || b == null ? null : d1(a - b));
+  const cats = linhas.map((x) => x.rot + (x.parcial ? '*' : ''));
+  const dica = (i) => { const x = linhas[i]; return `<b>${x.nome}</b>${x.parcial ? ` · ${num(x.dias)} dias, parcial` : ''}<br>${num(x.dem)} pedidos · ${num(x.fin)} finalizadas · ${num(x.canc)} canceladas (${pc(x.taxa)})<br>OTD geral: ${pc(x.otd)}` + x.mo.map((y) => `<br><i class="ch" style="background:${COR[y.mod]}"></i>${esc(y.mod)}: ${pc(otdM(y))} (${num(y.on)} de ${num(y.n)})`).join(''); };
+  const cel = (x, i, f, un, bom, forte) => { const a = linhas[i - 1]; return `<td${forte ? ' class="forte"' : ''}>${f(x)}${a ? seta(un(x, a), bom.un, bom.sobe) : ''}</td>`; };
+  const porDia = (k) => (x, a) => varPct({ v: x[k], d: x.dias }, { v: a[k], d: a.dias });
+  const tr = linhas.map((x, i) => `<tr><td class="loja">${x.nome}${x.parcial ? `<small class="b">${num(x.dias)} dias · parcial</small>` : ''}</td>
+      ${cel(x, i, (y) => num(y.dem), porDia('dem'), { un: '%', sobe: true })}
+      ${cel(x, i, (y) => num(y.fin), porDia('fin'), { un: '%', sobe: true }, true)}
+      ${cel(x, i, (y) => num(y.canc), porDia('canc'), { un: '%', sobe: false }, true)}
+      ${cel(x, i, (y) => pc(y.taxa), (y, a) => pp(y.taxa, a.taxa), { un: ' p.p.', sobe: false })}
+      ${cel(x, i, (y) => pc(y.otd), (y, a) => pp(y.otd, a.otd), { un: ' p.p.', sobe: true }, true)}
+      ${x.mo.map((y, k) => { const a = linhas[i - 1]?.mo[k]; return `<td><b>${pc(otdM(y))}</b><small class="b">${num(y.on)} de ${num(y.n)}</small>${a && a.n >= BASE_MIN_PCT && y.n >= BASE_MIN_PCT ? seta(pp(otdM(y), otdM(a)), ' p.p.', true) : ''}</td>`; }).join('')}</tr>`).join('');
+  const porMod = mods.map((m, k) => `<div><h3 class="sub-h"><i class="ch" style="background:${COR[m.mod]}"></i>${esc(m.mod)}</h3><div class="rolagem"><table><thead><tr><th class="l">Mês</th><th>Pedidos</th><th>Finalizadas</th><th>Canceladas</th><th>Cancelamento</th><th>OTD</th></tr></thead><tbody>${linhas.map((x) => { const y = x.mo[k]; return `<tr><td class="loja">${x.rot}${x.parcial ? '*' : ''}</td><td>${num(y.dem)}</td><td>${num(y.fin)}</td><td>${num(y.canc)}</td><td>${pc(p1(y.canc, y.dem))}</td><td class="forte">${pc(otdM(y))}</td></tr>`; }).join('')}</tbody></table></div></div>`).join('');
+  const bt = (v, r) => `<button type="button" data-evo-prazo="${v}" aria-pressed="${evoPrazo === v}">${r}<small>${M.mods.filter((m) => m[v]).map((m) => m[v]).join(' · ')} min</small></button>`;
+  const ab = linhas.reduce((t, x) => t + x.and, 0);
+  return `<section class="hud" id="evoMensal"><div class="topo-sec"><h2>Mês a mês · ${titulo}</h2><div class="evo-seg visao" role="group" aria-label="Prazo do OTD">${bt('bee', 'Visão Bee')}${bt('cliente', 'Visão cliente')}</div></div>
+    <p class="nota">Todo o histórico, de ${dataBr(M.meses[0].de)} a ${dataBr(M.meses[M.meses.length - 1].ate)}, sem depender do período da barra acima. OTD = entregas que chegaram ao cliente no prazo, contado da criação do pedido (${mods.map((m) => `${esc(m.mod)} ${m[evoPrazo]} min`).join(', ')}). Variação contra o mês anterior: volumes pela média por dia, taxas em pontos percentuais.${linhas.some((x) => x.parcial) ? ' * = mês incompleto.' : ''}${ab ? ` ${num(ab)} pedidos ainda sem desfecho não contam como finalizados nem cancelados.` : ''}</p>
+    <div class="duo"><div><h3 class="sub-h">Finalizadas por mês</h3>${graf({ tipo: 'colunas', titulo: 'Finalizadas por mês', altura: 240, cats, rotulos: true, series: [{ nome: 'Finalizadas', cor: '#3987e5', vals: linhas.map((x) => x.fin) }], tip: dica })}</div>
+      <div><h3 class="sub-h">Canceladas por mês</h3>${graf({ tipo: 'colunas', titulo: 'Canceladas por mês', altura: 240, cats, rotulos: true, series: [{ nome: 'Canceladas', cor: '#d55181', vals: linhas.map((x) => x.canc) }], tip: dica })}</div></div>
+    <h3 class="sub-h">OTD por modalidade</h3>${legenda([...mods.map((m) => ({ nome: `${m.mod} (${m[evoPrazo]} min)`, cor: COR[m.mod] })), { nome: 'Geral', cor: COR.geral }])}
+    ${graf({ tipo: 'linhas', titulo: 'OTD por modalidade, mês a mês', altura: 280, cats, pct: true, series: [...mods.map((m, k) => ({ nome: m.mod, cor: COR[m.mod], vals: linhas.map((x) => (x.mo[k].n >= BASE_MIN_PCT ? otdM(x.mo[k]) : null)) })), { nome: 'Geral', cor: COR.geral, vals: linhas.map((x) => (x.n >= BASE_MIN_PCT ? x.otd : null)) }], tip: dica })}
+    <div class="rolagem"><table class="mensal"><thead><tr><th class="l">Mês</th><th>Pedidos</th><th>Finalizadas</th><th>Canceladas</th><th>Cancelamento</th><th>OTD geral</th>${mods.map((m) => `<th>OTD ${esc(m.mod)}<small class="b">${m[evoPrazo]} min</small></th>`).join('')}</tr></thead><tbody>${tr}</tbody></table></div>
+    <details data-chave="evo-mods"${evoModsAberto ? ' open' : ''}><summary>Finalizadas e canceladas de cada modalidade</summary><div class="duo">${porMod}</div></details></section>`;
+}
+let evoModsAberto = false;
 function desenharEvo() {
   const j = evoDados;
   if (!j?.dias?.length) { $('#evolucao').innerHTML = '<section><p class="vazio">Sem dias no período.</p></section>'; return; }
@@ -1642,6 +1723,7 @@ function desenharEvo() {
   $('#evolucao').innerHTML = `<section class="filtro-lojas"><div class="topo-sec"><h2>Evolução da demanda</h2><div class="evo-seg" role="group" aria-label="Agrupar por">${botoes}</div></div>
       <p class="nota">${faixa} · período na barra acima (use "Este ano" para ver desde ${j.primeiro ? dataBr(j.primeiro) : 'março'}). Cada período é comparado pela média de pedidos por dia, então semana, quinzena ou mês incompletos comparam de forma justa.</p>
       ${seletorLojas(pkL)}</section>
+    ${blocoMensal(j, sel, titulo)}
     <section class="hud"><div class="topo-sec"><h2>${titulo}</h2><span class="sub">por ${rotG}</span></div>
       <div class="rk">
         <div class="rk-t total"><span class="l">Pedidos no período</span><span class="v">${num(total)}</span><span class="f">${num(Math.round((total / dias.length) * 10) / 10)} por dia · ${num(dias.length)} dias</span></div>
@@ -1667,6 +1749,8 @@ function desenharEvo() {
   montarGraficos();
   pkPend = new Set(lojasSel);
   ligarSeletorLojas({ lojas: pkL });
+  for (const b of document.querySelectorAll('#evolucao [data-evo-prazo]')) b.addEventListener('click', () => { evoPrazo = b.dataset.evoPrazo; try { localStorage.setItem('pm-evo-prazo', evoPrazo); } catch {} desenharEvo(); });
+  document.querySelector('#evolucao details[data-chave="evo-mods"]')?.addEventListener('toggle', (e) => { evoModsAberto = e.target.open; if (e.target.open) montarGraficos(); });
   for (const b of document.querySelectorAll('#evolucao [data-evo-gran]')) b.addEventListener('click', () => { evoGranL = b.dataset.evoGran; try { localStorage.setItem('pm-evo-gran', evoGranL); } catch {} desenharEvo(); });
   for (const tr of document.querySelectorAll('#evolucao tr[data-evo-loja]')) tr.addEventListener('click', () => { const id = tr.dataset.evoLoja; pkPend = new Set(lojasSel); if (pkPend.has(id)) pkPend.delete(id); else pkPend.add(id); aplicarLojas(); });
   $('#buscaEvo')?.addEventListener('input', (e) => { evoTodas = e.target.value; const pos = e.target.selectionStart; desenharEvo(); const n = $('#buscaEvo'); n.focus(); n.setSelectionRange(pos, pos); });
