@@ -504,7 +504,8 @@ header.topo .marca{display:flex;align-items:center;gap:14px;flex-wrap:nowrap;min
 .fp-presets button:hover{color:var(--ink);border-color:rgba(148,170,196,.45)}
 .fp-presets button[aria-pressed="true"]{color:#10130A;background:var(--bee);border-color:var(--bee);font-weight:600}
 .fp-datas{display:flex;gap:10px;flex-wrap:wrap}
-.kpi small.espera-sep{display:block;margin-top:8px;color:var(--ink2)}.kpi small.espera-sep b{color:var(--ink)}
+.kpi small.espera-sep{display:block;margin-top:8px;color:var(--ink2)}.kpi small.espera-sep .v{color:var(--ink);font-weight:700}
+.pontas3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:6px 0 2px}.pontas3>div{min-width:0}.pontas3 b{font-size:22px;margin:3px 0 1px}.pontas3 small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pontas3 .cons{border-left:1px solid var(--line,rgba(255,255,255,.1));padding-left:10px}
 #fpMod[hidden]{display:none}
 .fp-mod button{display:inline-flex;align-items:center;gap:7px}.fp-mod button i{width:9px;height:9px;border-radius:50%;flex:none}
 .fp-mod button[aria-pressed="true"] i{box-shadow:0 0 0 2px rgba(16,19,10,.55)}
@@ -805,7 +806,11 @@ function blocoKpis(a) {
     ${kpiA('Cancelamentos', num(k.canc), `${num(k.cOp)} operacionais`, k.taxaCanc, 'canc', '', { v: pc(k.taxaCanc), rot: 'da demanda', cor: 'mau' })}
     ${kpiA('Aceite médio', min(k.aceite), k.direto ? `${num(k.direto)} sem busca` : '', k.pctAte5, 'neutro', '', { v: pc(k.pctAte5), rot: 'em até 5 min', cor: 'azul' })}
     ${kpiA('OTD no prazo da modalidade', pc(k.otd), k.otdN ? `${num(k.otdN)} entregas, cada uma no próprio prazo` : 'sem entregas finalizadas', k.otd, classeOtd(k.otd), chipOtd(k.otd))}
-    <div class="kpi"><span class="rot">Tempo das pontas</span><b class="duplo">${min(k.p1Med)}<span>+</span>${min(k.p2Med)}</b><small><i class="ch" style="background:${COR.p1}"></i>até a loja · <i class="ch" style="background:${COR.p2}"></i>loja ao cliente</small>${pontas}<small class="espera-sep"><i class="ch" style="background:${COR.espera}"></i>Espera na loja <b>${min(k.espera)}</b> em média · fora do OTD</small></div>
+    <div class="kpi"><span class="rot">Tempo das pontas</span><div class="pontas3">
+      <div><small><i class="ch" style="background:${COR.p1}"></i>Ponta 1</small><b>${min(k.p1Med)}</b><small>até a loja</small></div>
+      <div><small><i class="ch" style="background:${COR.p2}"></i>Ponta 2</small><b>${min(k.p2Med)}</b><small>loja ao cliente</small></div>
+      <div class="cons"><small>Consolidado</small><b>${min(k.p1Med != null && k.p2Med != null ? k.p1Med + k.p2Med : null)}</b><small>ponta 1 + ponta 2</small></div>
+    </div>${pontas}<small class="espera-sep"><i class="ch" style="background:${COR.espera}"></i>Espera na loja <span class="v">${min(k.espera)}</span> em média · fora do OTD</small></div>
   </div>`;
 }
 
@@ -1155,7 +1160,7 @@ function regras() {
     <li><b>Atualização:</b> buscando a cada minuto; indicadores a cada 5 min, só das lojas do grupo; às 04:00 uma conferência relê ontem na franquia inteira e inclui loja nova.</li>
     <li><b>Modalidade:</b> vem do prazo do pedido, como no Radar: Super Expressa (30 min), Expressa (60 min) e Econômica (24 h no pedido). O prazo do OTD é 30 min, 60 min e 2 h. Sem prazo, é Agendada (com horário marcado) ou Padrão, e fica fora do OTD.</li>
     <li><b>OTD:</b> finalizada que chegou ao cliente dentro do prazo da sua modalidade, contado da criação do pedido, sem a espera na loja. O OTD geral junta as modalidades, cada entrega contra o próprio prazo.</li>
-    <li><b>Tempo das pontas:</b> média da criação à chegada na loja e da saída da loja à chegada no cliente, nas finalizadas com os dois tempos.</li>
+    <li><b>Tempo das pontas:</b> ponta 1 = média da criação à chegada na loja; ponta 2 = da saída da loja à chegada no cliente; consolidado = soma das duas, nas finalizadas com os dois tempos.</li>
     <li><b>Espera na loja:</b> da chegada do entregador à loja até a saída dele. Fica fora do OTD e aparece como um tempo separado.</li>
     <li><b>Aceite:</b> do início da busca ao aceite, nos pedidos aceitos, finalizados ou não. Pedido de integração que já nasce com entregador não passa por busca e fica de fora ("sem busca").</li>
     <li><b>Em andamento:</b> entregas abertas nas lojas prioritárias, com o status que a API informa. Tempo é o da etapa atual, a partir do último carimbo da entrega.</li>
