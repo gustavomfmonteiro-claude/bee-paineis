@@ -1,5 +1,5 @@
 // Transforma um dia coletado nos KPIs, rankings, orientações e lojas prioritárias do painel e do relatório.
-import { IDS_PRIORITARIAS, LOJAS_ENTREGADORES, PRAZO_MOD, ORDEM_MOD, P } from './coletor.mjs';
+import { IDS_PRIORITARIAS, LOJAS_ENTREGADORES, PRAZO_MOD, ORDEM_MOD, P, tempoOtd } from './coletor.mjs';
 
 export const PRIORITARIAS = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '715', '7515', '283', '51', '237', '7192', '1408', '1268', '616', '649', '7190', '7272', '938'];
 const MIN_DEMANDA_TAXA = 10;   // volume mínimo para taxa e tempo médio entrarem em ranking ou orientação
@@ -56,14 +56,14 @@ function linhaLoja(id, l, perdidas) {
     dificuldade: pct(acimaDe5 + semAceite, l.acN + semAceite),
     cOp: l.cOp, pctOp: pct(l.cOp, l.dem),
     c05: l.c05, pctC05: pct(l.c05, l.canc),
-    p1Med: media(l.p1Soma, l.otdN), p2Med: media(l.p2Soma, l.otdN), pontasN: l.otdN,
+    p1Med: media(l.p1Soma, l.otdN), p2Med: media(l.p2Soma, l.otdN), pontasN: l.otdN, espera: media(l.espSoma || 0, l.espN || 0), esperaN: l.espN || 0,
     mods, ...otdGeral(mods),
     pico: l.dem ? pico : null,
   };
 }
 
 function kpis(lojas) {
-  const t = { dem: 0, fin: 0, canc: 0, and: 0, acSoma: 0, acN: 0, ac5: 0, semAceite: 0, direto: 0, c05: 0, cOp: 0, otdN: 0, p1On: 0, p2On: 0, geralOn: 0, p1Soma: 0, p2Soma: 0 };
+  const t = { dem: 0, fin: 0, canc: 0, and: 0, acSoma: 0, acN: 0, ac5: 0, semAceite: 0, direto: 0, c05: 0, cOp: 0, otdN: 0, p1On: 0, p2On: 0, geralOn: 0, p1Soma: 0, p2Soma: 0, espSoma: 0, espN: 0 };
   for (const l of lojas) for (const k of Object.keys(t)) t[k] += l[k] || 0;
   const mods = porModalidade(lojas);
   return {
@@ -71,7 +71,7 @@ function kpis(lojas) {
     taxaCanc: pct(t.canc, t.dem),
     aceite: media(t.acSoma, t.acN), pctAte5: pct(t.ac5, t.acN), semAceite: t.semAceite, direto: t.direto,
     cOp: t.cOp, pctOpDosCanc: pct(t.cOp, t.canc), c05: t.c05, pctC05: pct(t.c05, t.canc),
-    p1Med: media(t.p1Soma, t.otdN), p2Med: media(t.p2Soma, t.otdN), pontasN: t.otdN,
+    p1Med: media(t.p1Soma, t.otdN), p2Med: media(t.p2Soma, t.otdN), pontasN: t.otdN, espera: media(t.espSoma, t.espN), esperaN: t.espN,
     mods, ...otdGeral(mods),
   };
 }
@@ -134,7 +134,7 @@ function orientar(linhas, cancs) {
       const prazo = m.prazo >= 120 ? m.prazo / 60 + ' h' : m.prazo + ' min';
       const pontas = l.p1Med != null ? ` No dia, a chegada à loja levou ${br(l.p1Med)} min e a saída até o cliente ${br(l.p2Med)} min, em média.` : '';
       add(m.otd < 50 ? 'alta' : 'media', 'OTD ' + m.mod,
-        `${br(m.otd)}% das ${m.otdN} entregas ${m.mod} chegaram ao cliente em até ${prazo}; média de ${br(m.tempo)} min da criação à entrega.${pontas}`,
+        `${br(m.otd)}% das ${m.otdN} entregas ${m.mod} chegaram ao cliente em até ${prazo}; média de ${br(m.tempo)} min da criação à entrega, sem a espera na loja.${pontas}`,
         l.p1Med != null && l.p1Med > l.p2Med
             ? 'O atraso está antes da coleta: priorizar a oferta perto da loja e o aceite nas entregas com prazo curto.'
             : 'O atraso está depois da coleta: conferir a espera na loja, a distância das entregas e o raio de atendimento.');
@@ -316,7 +316,7 @@ function quadroKm(regs) {
       }
       if (r[P.espera] != null) { x.esp += r[P.espera]; x.espN++; }
       const prazo = PRAZO_MOD[r[P.mod]];
-      if (prazo && r[P.total] != null) { x.modN++; if (r[P.total] <= prazo + EPS) x.modOn++; }
+      if (prazo && r[P.total] != null) { x.modN++; if (tempoOtd(r) <= prazo + EPS) x.modOn++; }
     }
   }
   const linha = (rotulo, x) => ({
@@ -386,8 +386,8 @@ function acumular(a, r, prazo) {
   if (r[P.km] != null) { a.km += r[P.km]; a.kmN++; }
   if (r[P.st] === 'F') {
     a.fin++;
-    const t = r[P.total];
-    if (t != null) { a.tot += t; a.totN++; if (prazo) { a.n++; if (t <= prazo + EPS) a.on++; } }
+    const t = r[P.total]; // total real (ponta 1 + espera + ponta 2); o OTD desconta a espera
+    if (t != null) { a.tot += t; a.totN++; if (prazo) { a.n++; if (tempoOtd(r) <= prazo + EPS) a.on++; } }
     if (r[P.p1] != null) { a.p1 += r[P.p1]; a.p1N++; }
     if (r[P.espera] != null) { a.esp += r[P.espera]; a.espN++; }
     if (r[P.p2] != null) { a.p2 += r[P.p2]; a.p2N++; }
@@ -650,7 +650,7 @@ export function filtrarModalidade(d, mod) {
   const nomes = Object.fromEntries(Object.entries(d.lojas).map(([id, l]) => [id, l.n]));
   const lojas = {}, horas = Array.from({ length: 24 }, () => [0, 0, 0]);
   const nova = (id) => (lojas[id] ||= { n: nomes[id] || 'Loja ' + id, dem: 0, fin: 0, canc: 0, and: 0, acSoma: 0, acN: 0, ac5: 0, semAceite: 0, direto: 0, c05: 0, cOp: 0,
-    otdN: 0, p1On: 0, p2On: 0, geralOn: 0, p1Soma: 0, p2Soma: 0, h: Array(24).fill(0), m: {} });
+    otdN: 0, p1On: 0, p2On: 0, geralOn: 0, p1Soma: 0, p2Soma: 0, espSoma: 0, espN: 0, h: Array(24).fill(0), m: {} });
   for (const r of d.pedidos) {
     if (!ok(r[P.mod])) continue;
     const l = nova(r[P.loja]), h = Number(String(r[P.hora]).slice(0, 2)) || 0, st = r[P.st];
@@ -660,7 +660,8 @@ export function filtrarModalidade(d, mod) {
     if (r[P.semBusca]) l.direto++;
     if (st === 'F') {
       l.fin++; horas[h][1]++; M.fin++;
-      const prazo = PRAZO_MOD[r[P.mod]], t = r[P.total];
+      if (r[P.espera] != null) { l.espSoma += r[P.espera]; l.espN++; }
+      const prazo = PRAZO_MOD[r[P.mod]], t = tempoOtd(r);
       if (prazo && t != null) { M.n++; M.soma += t; if (t <= prazo + EPS) M.on++; }
       const a = r[P.p1], b = r[P.p2];
       if (a != null && b != null) {

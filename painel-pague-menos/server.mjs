@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { configurar, coletar, entregadoresProximos, IDS_PRIORITARIAS, lerBuscando, lerEntregadores, ORDEM_MOD, P, pedidoBuscando, PRAZO_MOD, temAcesso, VERSAO_DIA } from './coletor.mjs';
+import { configurar, coletar, entregadoresProximos, IDS_PRIORITARIAS, lerBuscando, lerEntregadores, ORDEM_MOD, P, pedidoBuscando, PRAZO_MOD, temAcesso, tempoOtd, VERSAO_DIA } from './coletor.mjs';
 import { analisarCancelamentos, analisarDia, analisarLojas, evolucao, filtrarModalidade, PRAZO_CLIENTE, PRIORITARIAS, rankingEntregadores, somarDias } from './analise.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -90,10 +90,18 @@ function proximaConferencia() {
 }
 
 // -------------------------------------------------------------------- histórico
+// O OTD não conta a espera na loja (tempoOtd). Os contadores gravados de cada loja são refeitos a partir dos
+// pedidos do dia, que guardam cada tempo separado; a espera vira uma média à parte (espSoma / espN).
+function semEspera(d) {
+  if (!Array.isArray(d.pedidos)) return d;
+  const r = filtrarModalidade(d, null);
+  for (const [id, l] of Object.entries(r.lojas)) if (d.lojas[id]) l.n = d.lojas[id].n;
+  return { ...d, lojas: r.lojas };
+}
 const historico = {};
 for (const f of fs.readdirSync(DIAS)) {
   if (!f.endsWith('.json')) continue;
-  try { const d = JSON.parse(fs.readFileSync(path.join(DIAS, f), 'utf8')); historico[d.dia] = d; } catch (e) { log('dia ilegível:', f, e.message); }
+  try { const d = JSON.parse(fs.readFileSync(path.join(DIAS, f), 'utf8')); historico[d.dia] = semEspera(d); } catch (e) { log('dia ilegível:', f, e.message); }
 }
 let coletas = lerJson(ARQ_COLETAS, []);
 let entregadoresHist = lerJson(ARQ_ENTREGADORES, { dias: {} });
@@ -124,7 +132,7 @@ function gravarDia(d) {
   const arq = path.join(DIAS, d.dia + '.json');
   fs.writeFileSync(arq + '.tmp', JSON.stringify(d));
   fs.renameSync(arq + '.tmp', arq);
-  historico[d.dia] = d;
+  historico[d.dia] = semEspera(d);
 }
 
 const idsDoGrupo = () => {
@@ -458,7 +466,7 @@ function resumirDia(d) {
     const f = r[P.st] === 'F', c = r[P.st] === 'C', k = ORDEM_MOD.indexOf(r[P.mod]);
     x[0]++; if (f) x[1]++; else if (c) x[2]++;
     if (k < 0) continue;
-    const b = 3 + 6 * k, bee = PRAZO_MOD[r[P.mod]], cli = PRAZO_CLIENTE[r[P.mod]], t = r[P.total];
+    const b = 3 + 6 * k, bee = PRAZO_MOD[r[P.mod]], cli = PRAZO_CLIENTE[r[P.mod]], t = tempoOtd(r);
     x[b]++; if (f) x[b + 1]++; else if (c) x[b + 2]++;
     if (f && bee && t != null) { x[b + 3]++; if (t <= bee + EPS_OTD) x[b + 4]++; if (t <= cli + EPS_OTD) x[b + 5]++; }
   }

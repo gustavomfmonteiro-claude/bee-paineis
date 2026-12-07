@@ -27,6 +27,13 @@ export const VERSAO_DIA = 4;
 // [loja, modalidade, situação F/C/A, hora, aceite, sem busca 0/1, ponta 1, espera na loja, ponta 2, total, km,
 //  min da busca ao cancelamento, min da criação ao cancelamento]. Tempos em minutos com 3 casas (a comparação com o prazo usa a folga EPS da análise); null = sem carimbo.
 export const P = { loja: 0, mod: 1, st: 2, hora: 3, aceite: 4, semBusca: 5, p1: 6, espera: 7, p2: 8, total: 9, km: 10, cancBusca: 11, cancCriacao: 12 };
+// Tempo que conta para o OTD: da criação do pedido à chegada ao cliente, sem a espera na loja (chegada do
+// entregador à loja até a saída dele). Sem o registro da espera, vale o tempo inteiro.
+export function tempoOtd(r) {
+  const t = r[P.total];
+  if (t == null) return null;
+  return r[P.espera] != null ? Math.max(0, Math.round((t - r[P.espera]) * 1000) / 1000) : t;
+}
 const um = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
 const espera = (ms) => new Promise((s) => setTimeout(s, ms));
 
@@ -280,12 +287,13 @@ function somar(dias, p) {
     l.fin++; D.horas[h][1]++; M.fin++;
     somarEntregador(D.entregadores, p);
     const prazo = PRAZO_MOD[mod];
-    const total = prazo ? valido(minutos(criado, d.arrival_at_destination), Math.max(480, 2 * prazo)) : null;
-    if (total != null) { M.n++; M.soma += total; if (total <= prazo) M.on++; }
     reg[P.p1] = um(valido(minutos(criado, d.arrival_at_origin)));
     reg[P.espera] = um(valido(minutos(d.arrival_at_origin, d.departure_at_origin)));
     reg[P.p2] = um(valido(minutos(d.departure_at_origin, d.arrival_at_destination)));
     reg[P.total] = um(valido(minutos(criado, d.arrival_at_destination), 480));
+    const t = prazo ? tempoOtd(reg) : null;
+    if (t != null) { M.n++; M.soma += t; if (t <= prazo + 0.0011) M.on++; }
+    if (reg[P.espera] != null) { l.espSoma = (l.espSoma || 0) + reg[P.espera]; l.espN = (l.espN || 0) + 1; }
     // Pontas: 1 = criação -> chegada à loja; 2 = saída -> chegada ao cliente (tempos médios).
     const a = valido(minutos(criado, d.arrival_at_origin));
     const b = valido(minutos(d.departure_at_origin, d.arrival_at_destination));

@@ -504,6 +504,7 @@ header.topo .marca{display:flex;align-items:center;gap:14px;flex-wrap:nowrap;min
 .fp-presets button:hover{color:var(--ink);border-color:rgba(148,170,196,.45)}
 .fp-presets button[aria-pressed="true"]{color:#10130A;background:var(--bee);border-color:var(--bee);font-weight:600}
 .fp-datas{display:flex;gap:10px;flex-wrap:wrap}
+.kpi small.espera-sep{display:block;margin-top:8px;color:var(--ink2)}.kpi small.espera-sep b{color:var(--ink)}
 #fpMod[hidden]{display:none}
 .fp-mod button{display:inline-flex;align-items:center;gap:7px}.fp-mod button i{width:9px;height:9px;border-radius:50%;flex:none}
 .fp-mod button[aria-pressed="true"] i{box-shadow:0 0 0 2px rgba(16,19,10,.55)}
@@ -804,7 +805,7 @@ function blocoKpis(a) {
     ${kpiA('Cancelamentos', num(k.canc), `${num(k.cOp)} operacionais`, k.taxaCanc, 'canc', '', { v: pc(k.taxaCanc), rot: 'da demanda', cor: 'mau' })}
     ${kpiA('Aceite médio', min(k.aceite), k.direto ? `${num(k.direto)} sem busca` : '', k.pctAte5, 'neutro', '', { v: pc(k.pctAte5), rot: 'em até 5 min', cor: 'azul' })}
     ${kpiA('OTD no prazo da modalidade', pc(k.otd), k.otdN ? `${num(k.otdN)} entregas, cada uma no próprio prazo` : 'sem entregas finalizadas', k.otd, classeOtd(k.otd), chipOtd(k.otd))}
-    <div class="kpi"><span class="rot">Tempo das pontas</span><b class="duplo">${min(k.p1Med)}<span>+</span>${min(k.p2Med)}</b><small><i class="ch" style="background:${COR.p1}"></i>até a loja · <i class="ch" style="background:${COR.p2}"></i>loja ao cliente</small>${pontas}</div>
+    <div class="kpi"><span class="rot">Tempo das pontas</span><b class="duplo">${min(k.p1Med)}<span>+</span>${min(k.p2Med)}</b><small><i class="ch" style="background:${COR.p1}"></i>até a loja · <i class="ch" style="background:${COR.p2}"></i>loja ao cliente</small>${pontas}<small class="espera-sep"><i class="ch" style="background:${COR.espera}"></i>Espera na loja <b>${min(k.espera)}</b> em média · fora do OTD</small></div>
   </div>`;
 }
 
@@ -865,11 +866,11 @@ function blocoModalidades(a) {
   const barras = hbarras(comPrazo.map((x) => ({
     rot: x.mod, sub: prazoTxt(x.mod), val: x.otdN ? x.otd : null, cor: COR[x.mod],
     extra: ` <small>${num(x.noPrazo)} de ${num(x.otdN)}</small>`,
-    tip: `<b>${esc(x.mod)}</b> · prazo de ${prazoTxt(x.mod)}<br>${num(x.noPrazo)} de ${num(x.otdN)} no prazo<br>Pague Menos ${band('PM', x.mod)} · Extrafarma ${band('EF', x.mod)}<br>Tempo médio até o cliente ${min(x.tempo)}`,
+    tip: `<b>${esc(x.mod)}</b> · prazo de ${prazoTxt(x.mod)}<br>${num(x.noPrazo)} de ${num(x.otdN)} no prazo<br>Pague Menos ${band('PM', x.mod)} · Extrafarma ${band('EF', x.mod)}<br>Tempo médio sem a espera na loja ${min(x.tempo)}`,
   })), { ref: 85 });
   const seg = segmentos(k.mods.map((x) => ({ nome: x.mod, val: x.dem, cor: COR[x.mod] || COR.Agendada })));
-  const tabela = `<div class="rolagem"><table><thead><tr><th>Modalidade</th><th>Pedidos</th><th>Finalizadas</th><th>Canceladas</th><th>Até o cliente</th></tr></thead><tbody>${k.mods.map((x) => `<tr><td class="loja"><i class="ch" style="background:${COR[x.mod] || COR.Agendada}"></i>${esc(x.mod)}</td><td class="forte">${num(x.dem)}</td><td>${num(x.fin)}</td><td>${num(x.canc)}<small class="b">${pc(x.taxaCanc)}</small></td><td>${min(x.tempo)}</td></tr>`).join('')}</tbody></table></div>`;
-  return `<section><h2>OTD por modalidade</h2><p class="nota">Finalizada que chegou ao cliente dentro do prazo da modalidade, contado da criação do pedido. Passe o mouse na barra para ver Pague Menos e Extrafarma.</p>
+  const tabela = `<div class="rolagem"><table><thead><tr><th>Modalidade</th><th>Pedidos</th><th>Finalizadas</th><th>Canceladas</th><th>Tempo do OTD<small class="b">sem a espera</small></th></tr></thead><tbody>${k.mods.map((x) => `<tr><td class="loja"><i class="ch" style="background:${COR[x.mod] || COR.Agendada}"></i>${esc(x.mod)}</td><td class="forte">${num(x.dem)}</td><td>${num(x.fin)}</td><td>${num(x.canc)}<small class="b">${pc(x.taxaCanc)}</small></td><td>${min(x.tempo)}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<section><h2>OTD por modalidade</h2><p class="nota">Finalizada que chegou ao cliente dentro do prazo da modalidade, contado da criação do pedido e descontada a espera na loja (${min(k.espera)} em média, mostrada à parte). Passe o mouse na barra para ver Pague Menos e Extrafarma.</p>
     <div class="duo"><div><h3 class="sub-h">No prazo da modalidade</h3>${barras}<p class="nota pe">A marca em 85% é o início da faixa Bom.</p></div>
     <div><h3 class="sub-h">Pedidos por modalidade</h3>${seg}${tabela}</div></div></section>`;
 }
@@ -1153,8 +1154,9 @@ function regras() {
     <li><b>Período (De/Até):</b> soma os dias gravados no painel no intervalo; taxas e tempos médios são recalculados sobre o total, não a média dos dias. Entregas buscando e em andamento são sempre as de agora. "Hoje" volta para o dia ao vivo.</li>
     <li><b>Atualização:</b> buscando a cada minuto; indicadores a cada 5 min, só das lojas do grupo; às 04:00 uma conferência relê ontem na franquia inteira e inclui loja nova.</li>
     <li><b>Modalidade:</b> vem do prazo do pedido, como no Radar: Super Expressa (30 min), Expressa (60 min) e Econômica (24 h no pedido). O prazo do OTD é 30 min, 60 min e 2 h. Sem prazo, é Agendada (com horário marcado) ou Padrão, e fica fora do OTD.</li>
-    <li><b>OTD:</b> finalizada que chegou ao cliente dentro do prazo da sua modalidade, contado da criação do pedido. O OTD geral junta as modalidades, cada entrega contra o próprio prazo.</li>
+    <li><b>OTD:</b> finalizada que chegou ao cliente dentro do prazo da sua modalidade, contado da criação do pedido, sem a espera na loja. O OTD geral junta as modalidades, cada entrega contra o próprio prazo.</li>
     <li><b>Tempo das pontas:</b> média da criação à chegada na loja e da saída da loja à chegada no cliente, nas finalizadas com os dois tempos.</li>
+    <li><b>Espera na loja:</b> da chegada do entregador à loja até a saída dele. Fica fora do OTD e aparece como um tempo separado.</li>
     <li><b>Aceite:</b> do início da busca ao aceite, nos pedidos aceitos, finalizados ou não. Pedido de integração que já nasce com entregador não passa por busca e fica de fora ("sem busca").</li>
     <li><b>Em andamento:</b> entregas abertas nas lojas prioritárias, com o status que a API informa. Tempo é o da etapa atual, a partir do último carimbo da entrega.</li>
     <li><b>Evolução:</b> pedidos criados em dias fechados, por loja e por bandeira. Dia contra o mesmo dia da semana anterior ou contra o dia anterior; semana de segunda a domingo; mês até o dia escolhido contra o mesmo intervalo do mês anterior. Estável é variação menor que 5%.</li>
@@ -1664,7 +1666,7 @@ function blocoMensal(j, ids, titulo) {
   const bt = (v, r) => `<button type="button" data-evo-prazo="${v}" aria-pressed="${evoPrazo === v}">${r}<small>${M.mods.filter((m) => m[v]).map((m) => m[v]).join(' · ')} min</small></button>`;
   const ab = linhas.reduce((t, x) => t + x.and, 0);
   return `<section class="hud" id="evoMensal"><div class="topo-sec"><h2>Mês a mês · ${titulo}</h2><div class="evo-seg visao" role="group" aria-label="Prazo do OTD">${bt('bee', 'Visão Bee')}${bt('cliente', 'Visão cliente')}</div></div>
-    <p class="nota">Todo o histórico, de ${dataBr(M.meses[0].de)} a ${dataBr(M.meses[M.meses.length - 1].ate)}, sem depender do período da barra acima. OTD = entregas que chegaram ao cliente no prazo, contado da criação do pedido (${mods.map((m) => `${esc(m.mod)} ${m[evoPrazo]} min`).join(', ')}). Variação contra o mês anterior: volumes pela média por dia, taxas em pontos percentuais.${linhas.some((x) => x.parcial) ? ' * = mês incompleto.' : ''}${ab ? ` ${num(ab)} pedidos ainda sem desfecho não contam como finalizados nem cancelados.` : ''}</p>
+    <p class="nota">Todo o histórico, de ${dataBr(M.meses[0].de)} a ${dataBr(M.meses[M.meses.length - 1].ate)}, sem depender do período da barra acima. OTD = entregas que chegaram ao cliente no prazo, contado da criação do pedido e sem a espera na loja (${mods.map((m) => `${esc(m.mod)} ${m[evoPrazo]} min`).join(', ')}). Variação contra o mês anterior: volumes pela média por dia, taxas em pontos percentuais.${linhas.some((x) => x.parcial) ? ' * = mês incompleto.' : ''}${ab ? ` ${num(ab)} pedidos ainda sem desfecho não contam como finalizados nem cancelados.` : ''}</p>
     <div class="duo"><div><h3 class="sub-h">Finalizadas por mês</h3>${graf({ tipo: 'colunas', titulo: 'Finalizadas por mês', altura: 240, cats, rotulos: true, series: [{ nome: 'Finalizadas', cor: '#3987e5', vals: linhas.map((x) => x.fin) }], tip: dica })}</div>
       <div><h3 class="sub-h">Canceladas por mês</h3>${graf({ tipo: 'colunas', titulo: 'Canceladas por mês', altura: 240, cats, rotulos: true, series: [{ nome: 'Canceladas', cor: '#d55181', vals: linhas.map((x) => x.canc) }], tip: dica })}</div></div>
     <h3 class="sub-h">OTD por modalidade</h3>${legenda([...mods.map((m) => ({ nome: `${m.mod} (${m[evoPrazo]} min)`, cor: COR[m.mod] })), { nome: 'Geral', cor: COR.geral }])}
@@ -1805,7 +1807,7 @@ function desenharLojas() {
   const barrasOtd = hbarras(comPrazo.map((m) => ({ rot: m.mod, sub: prazoMod(m.mod, pz), val: m.otdN ? m.otd : null, cor: COR[m.mod], extra: ` <small>${num(m.noPrazo)} de ${num(m.otdN)}</small>`, tip: `<b>${esc(m.mod)}</b><br>${num(m.noPrazo)} de ${num(m.otdN)} no prazo<br>${num(m.dem)} pedidos · ${num(m.canc)} canceladas (${pc(m.taxaCanc)})` })), { ref: 85 });
   const barrasAceite = hbarras(a.modalidades.filter((m) => m.aceiteN).map((m) => ({ rot: m.mod, val: m.aceite, cor: COR[m.mod] || COR.Agendada, extra: ` <small>${pc(m.ate5)} até 5 min</small>`, tip: `<b>${esc(m.mod)}</b><br>Aceite médio ${min(m.aceite)}<br>${base(m.aceiteN, 'pedidos com busca')}${m.semBusca ? ` · ${num(m.semBusca)} sem busca` : ''}` })), { max: Math.max(1, ...a.modalidades.map((m) => m.aceite || 0)), fmt: min });
   const linhasMod = a.modalidades.map((m) => `<tr><td class="loja"><i class="ch" style="background:${COR[m.mod] || COR.Agendada}"></i>${esc(m.mod)}<small>${prazoMod(m.mod, pz)}</small></td><td class="forte">${num(m.dem)}</td><td>${num(m.fin)}</td><td>${num(m.canc)}<small class="b">${pc(m.taxaCanc)}</small></td><td>${m.prazo ? (m.otdN ? `${pc(m.otd)}<small class="b">${num(m.noPrazo)} de ${num(m.otdN)}</small>` : '—') : 'fora do OTD'}</td><td>${min(m.aceite)}</td><td>${min(m.p1)}</td><td>${min(m.espera)}</td><td>${min(m.p2)}</td><td>${min(m.total)}</td><td>${kmTxt(m.km)}</td></tr>`).join('');
-  const comparacao = `<section><h2>Comparação entre modalidades</h2><p class="nota">OTD: finalizada que chegou ao cliente dentro do prazo da modalidade, contado da criação. Aceite: dos pedidos que passaram por busca.</p>
+  const comparacao = `<section><h2>Comparação entre modalidades</h2><p class="nota">OTD: finalizada que chegou ao cliente dentro do prazo da modalidade, contado da criação e sem a espera na loja, que aparece à parte. Aceite: dos pedidos que passaram por busca.</p>
     <div class="duo"><div><h3 class="sub-h">OTD no prazo da modalidade</h3>${barrasOtd}<p class="nota pe">A marca em 85% é o início da faixa Bom.</p></div><div><h3 class="sub-h">Tempo médio de aceite</h3>${barrasAceite}</div></div>
     <details data-chave="tabela-mod"><summary>Ver a tabela das modalidades</summary><div class="rolagem"><table><thead><tr><th>Modalidade</th><th>Pedidos</th><th>Finalizadas</th><th>Canceladas</th><th>OTD</th><th>Aceite</th><th>Até a loja</th><th>Espera</th><th>Loja ao cliente</th><th>Total</th><th>Km médio</th></tr></thead><tbody>${linhasMod || '<tr><td colspan="11" class="vazio">Sem pedidos.</td></tr>'}</tbody></table></div></details></section>`;
 
