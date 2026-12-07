@@ -1781,7 +1781,7 @@ function seletorLojas(lojas) {
     <span class="fp-rot">Lojas</span>
     <div class="pk2-linha">
       <button type="button" class="pk2-abre" data-pk="abrir" aria-expanded="${pkAberto}"><span>${resumo}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-      <button type="button" class="pk-bt${todasPrio ? ' ativo' : ''}" data-pk="prio">Todas as prioritárias (${num(prio.length)})</button><button type="button" class="pk-bt" data-pk="p2">2º player (${num(a.lojas.filter((x) => P2.includes(x.num)).length)})</button>
+      <button type="button" class="pk-bt${todasPrio ? ' ativo' : ''}" data-pk="prio">Todas as prioritárias (${num(prio.length)})</button><button type="button" class="pk-bt" data-pk="p2">2º player (${num(lojas.filter((x) => P2.includes(x.num)).length)})</button>
       <button type="button" class="pk-bt${!ap.length ? ' ativo' : ''}" data-pk="limpar">Grupo inteiro</button>
     </div>
     <div class="pk2-pop"${pkAberto ? '' : ' hidden'}>
