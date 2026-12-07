@@ -504,6 +504,11 @@ header.topo .marca{display:flex;align-items:center;gap:14px;flex-wrap:nowrap;min
 .fp-presets button:hover{color:var(--ink);border-color:rgba(148,170,196,.45)}
 .fp-presets button[aria-pressed="true"]{color:#10130A;background:var(--bee);border-color:var(--bee);font-weight:600}
 .fp-datas{display:flex;gap:10px;flex-wrap:wrap}
+#fpVisao[hidden]{display:none}
+.fp-visao button[data-visao-g="pgm"][aria-pressed="true"]{background:#a78bfa;border-color:#a78bfa;color:#10130a}
+.pgm-aviso{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-left-color:#a78bfa}.pgm-aviso .pk-bt{margin-left:auto}.pgm-aviso em{color:var(--ink3)}
+.filtro-lojas.visao-pgm{border-color:rgba(167,139,250,.55);box-shadow:inset 0 0 0 1px rgba(167,139,250,.25)}
+.filtro-lojas.visao-pgm .evo-seg.visao button[aria-pressed="true"]{background:rgba(167,139,250,.18);box-shadow:inset 0 -2px 0 #a78bfa}
 .kpi small.espera-sep{display:block;margin-top:8px;color:var(--ink2)}.kpi small.espera-sep .v{color:var(--ink);font-weight:700}
 .pontas3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:6px 0 2px}.pontas3>div{min-width:0}.pontas3 b{font-size:22px;margin:3px 0 1px}.pontas3 small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pontas3 .cons{border-left:1px solid var(--line,rgba(255,255,255,.1));padding-left:10px}
 #fpMod[hidden]{display:none}
@@ -553,6 +558,8 @@ td.quente{color:var(--warn);font-weight:600}
       <button type="button" data-p="hoje">Hoje</button><button type="button" data-p="ontem">Ontem</button><button type="button" data-p="7">7 dias</button><button type="button" data-p="30">30 dias</button><button type="button" data-p="mes">Este mês</button><button type="button" data-p="mesAnt">Mês anterior</button><button type="button" data-p="ano">Este ano</button></div></div>
     <div id="fpMod"><span class="fp-rot">Modalidade</span><div class="fp-presets fp-mod" role="group" aria-label="Modalidade">
       <button type="button" data-mod="">Todas</button><button type="button" data-mod="Super Expressa"><i style="background:#3987e5"></i>Super Expressa</button><button type="button" data-mod="Expressa"><i style="background:#d95926"></i>Expressa</button><button type="button" data-mod="Econômica"><i style="background:#199e70"></i>Econômica</button></div></div>
+    <div id="fpVisao"><span class="fp-rot">Visão do OTD</span><div class="fp-presets fp-visao" role="group" aria-label="Visão do OTD">
+      <button type="button" data-visao-g="bee">Visão Bee</button><button type="button" data-visao-g="pgm">Visão PGM</button></div></div>
     <div class="fp-datas"><label class="per" for="de">De<input type="date" id="de"></label><label class="per" for="ate">Até<input type="date" id="ate"></label></div>
     <div class="fp-resumo" id="fpResumo"></div>
   </div>
@@ -593,6 +600,8 @@ const PRIO = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '
 const LISTA_PRIO = `${PRIO.slice(0, -1).join(', ')} e ${PRIO[PRIO.length - 1]}`;
 
 // Filtro De/Até: vazio = dia mais recente, ao vivo. Período soma os dias que o painel tem gravados.
+let visaoG = 'bee';
+try { if (localStorage.getItem('pm-visao-g') === 'pgm') visaoG = 'pgm'; } catch {}
 let modSel = '';
 try { modSel = localStorage.getItem('pm-mod') || ''; } catch {}
 let periodo = { de: '', ate: '' }, presetAtivo = 'mes', dadosP = null, dados = null, busca = '', busc = null, periodoEnt = 'd30', filtroCanc = 'todas';
@@ -807,7 +816,7 @@ function blocoKpis(a) {
     ${kpiA('Aceite médio', min(k.aceite), k.direto ? `${num(k.direto)} sem busca` : '', k.pctAte5, 'neutro', '', { v: pc(k.pctAte5), rot: 'em até 5 min', cor: 'azul' })}
     ${kpiA('OTD no prazo da modalidade', pc(k.otd), k.otdN ? `${num(k.otdN)} entregas, cada uma no próprio prazo` : 'sem entregas finalizadas', k.otd, classeOtd(k.otd), chipOtd(k.otd))}
     <div class="kpi"><span class="rot">Tempo das pontas</span><div class="pontas3">
-      <div><small><i class="ch" style="background:${COR.p1}"></i>Ponta 1</small><b>${min(k.p1Med)}</b><small>até a loja</small></div>
+      <div><small><i class="ch" style="background:${COR.p1}"></i>Ponta 1</small><b>${min(k.p1Med)}</b><small>${pgmOn ? 'da busca até a loja' : 'até a loja'}</small></div>
       <div><small><i class="ch" style="background:${COR.p2}"></i>Ponta 2</small><b>${min(k.p2Med)}</b><small>loja ao cliente</small></div>
       <div class="cons"><small>Consolidado</small><b>${min(k.p1Med != null && k.p2Med != null ? k.p1Med + k.p2Med : null)}</b><small>ponta 1 + ponta 2</small></div>
     </div>${pontas}<small class="espera-sep"><i class="ch" style="background:${COR.espera}"></i>Espera na loja <span class="v">${min(k.espera)}</span> em média · fora do OTD</small></div>
@@ -816,12 +825,13 @@ function blocoKpis(a) {
 
 // OTD por modalidade: Super Expressa 30 min, Expressa 60 min, Econômica 2 h, da criação à chegada no cliente.
 const PRAZO_TXT = { 'Super Expressa': '30 min', Expressa: '60 min', 'Econômica': '2 h' };
-const prazoTxt = (m) => PRAZO_TXT[m] || 'sem prazo';
+let pgmOn = false; // visão PGM na tela desenhada: Super Expressa = 20 min em cada ponta
+const prazoTxt = (m) => (pgmOn && m === 'Super Expressa' ? '20 + 20 min' : PRAZO_TXT[m] || 'sem prazo');
 const ORDEM_MODS = ['Super Expressa', 'Expressa', 'Econômica'];
 const achaMod = (k, m) => (k?.mods || []).find((x) => x.mod === m);
 // célula de tabela: OTD da modalidade com a base embaixo
 const celMod = (k, m) => { const x = achaMod(k, m); return `<td>${x?.otdN ? `${pc(x.otd)}<small class="b">${num(x.noPrazo)} de ${num(x.otdN)} no prazo</small>` : '—'}</td>`; };
-const thMods = ORDEM_MODS.map((m) => `<th>OTD ${m}<small class="b">${prazoTxt(m)}</small></th>`).join('');
+const thMods = () => ORDEM_MODS.map((m) => `<th>OTD ${m}<small class="b">${prazoTxt(m)}</small></th>`).join('');
 
 // Quadro por KM: faixas de 1 km, como no Power BI. Ícone pelos mesmos selos de OTD do painel.
 const icone = (v) => (v == null ? '' : v >= 85 ? '<span class="ic ok" aria-label="Bom">✓</span>' : v >= 70 ? '<span class="ic med" aria-label="Atenção">!</span>' : '<span class="ic mau" aria-label="Crítico">✕</span>');
@@ -884,7 +894,7 @@ function blocoBandeiras(a) {
   const lin = (rot, k) => `<tr><td class="loja"><i class="ch" style="background:${rot === 'Pague Menos' ? COR.PM : COR.EF}"></i>${rot}</td><td class="forte">${num(k.dem)}</td><td>${num(k.fin)}</td><td>${num(k.canc)}</td><td>${pc(k.taxaCanc)}</td><td>${num(k.cOp)}</td><td>${num(k.c05)}</td><td>${min(k.aceite)}</td>${ORDEM_MODS.map((m) => celMod(k, m)).join('')}<td>${pc(k.otd)}</td></tr>`;
   return `<section><h2>Por bandeira</h2><p class="nota">Participação na demanda e indicadores de cada bandeira. OTD de cada modalidade no próprio prazo; embaixo do percentual, as entregas no prazo e as finalizadas.</p>
   ${segmentos([{ nome: 'Pague Menos', val: a.bandeiras.PM.dem, cor: COR.PM }, { nome: 'Extrafarma', val: a.bandeiras.EF.dem, cor: COR.EF }], { fmt: (v) => num(v) + ' pedidos' })}
-  <div class="rolagem"><table><thead><tr><th>Bandeira</th><th>Demanda</th><th>Finalizadas</th><th>Canceladas</th><th>% canc.</th><th>Operacional</th><th>0 a 5 min</th><th>Aceite</th>${thMods}<th>OTD geral</th></tr></thead>
+  <div class="rolagem"><table><thead><tr><th>Bandeira</th><th>Demanda</th><th>Finalizadas</th><th>Canceladas</th><th>% canc.</th><th>Operacional</th><th>0 a 5 min</th><th>Aceite</th>${thMods()}<th>OTD geral</th></tr></thead>
   <tbody>${lin('Pague Menos', a.bandeiras.PM)}${lin('Extrafarma', a.bandeiras.EF)}</tbody></table></div></section>`;
 }
 
@@ -1136,7 +1146,7 @@ function blocoLojas(a) {
   const f = busca.trim().toLowerCase();
   const ls = a.lojas.filter((l) => !f || l.nome.toLowerCase().includes(f));
   const linhas = ls.map((l) => `<tr><td class="loja">${nomeLoja(l)}</td><td class="forte">${num(l.dem)}</td><td>${num(l.fin)}</td><td>${num(l.canc)}</td><td>${pc(l.taxaCanc)}</td><td>${num(l.cOp)}</td><td>${num(l.c05)}</td><td>${min(l.aceite)}</td>${ORDEM_MODS.map((m) => celMod(l, m)).join('')}<td>${pc(l.otd)}</td></tr>`).join('');
-  return `<div class="rolagem"><table><thead><tr><th>Loja</th><th>Demanda</th><th>Finalizadas</th><th>Canceladas</th><th>% canc.</th><th>Operacional</th><th>0 a 5 min</th><th>Aceite</th>${thMods}<th>OTD geral</th></tr></thead><tbody>${linhas || '<tr><td colspan="12" class="vazio">Nenhuma loja encontrada.</td></tr>'}</tbody></table></div>`;
+  return `<div class="rolagem"><table><thead><tr><th>Loja</th><th>Demanda</th><th>Finalizadas</th><th>Canceladas</th><th>% canc.</th><th>Operacional</th><th>0 a 5 min</th><th>Aceite</th>${thMods()}<th>OTD geral</th></tr></thead><tbody>${linhas || '<tr><td colspan="12" class="vazio">Nenhuma loja encontrada.</td></tr>'}</tbody></table></div>`;
 }
 
 function blocoRequisicoes(d) {
@@ -1225,6 +1235,7 @@ function blocoPedidosDia(a) {
 }
 
 function desenharVivo() {
+  pgmOn = false; // o ao vivo é sempre na visão Bee
   const d = dados;
   if (!d) return;
   if (!d.atual) { $('#conteudo').innerHTML = '<section><p class="vazio">Ainda não há dados coletados.</p></section>' + blocoRequisicoes(d); return; }
@@ -1237,6 +1248,10 @@ function desenharVivo() {
   for (const c of abertos) document.querySelector(`#conteudo details[data-chave="${c}"]`)?.setAttribute('open', '');
   montarGraficos();
 }
+// Faixa que explica a visão PGM, nos Dados gerais e na Análise de lojas
+function avisoPgm(semBusca, attr) {
+  return `<div class="aviso pgm-aviso"><span><b>Visão PGM</b> · Super Expressa no prazo quando a <b>ponta 1</b> (início da busca por entregador até a chegada à loja) e a <b>ponta 2</b> (saída da loja até a chegada ao cliente) ficam cada uma em até 20 min. A ponta 1 passa a contar do início da busca em todas as modalidades; Expressa e Econômica seguem o prazo Bee, sem a espera na loja.${semBusca ? ` <em>${num(semBusca)} dia(s) do período ainda sem o início da busca gravado: neles a ponta 1 conta da criação até a releitura terminar.</em>` : ''}</span><button type="button" class="pk-bt" ${attr}>Voltar à visão Bee</button></div>`;
+}
 function desenharGerais() {
   const d = dadosP;
   if (!d) { $('#gerais').innerHTML = '<section><p class="vazio">Carregando o período…</p></section>'; return; }
@@ -1246,13 +1261,16 @@ function desenharGerais() {
   const abertos = [...document.querySelectorAll('#gerais details[open][data-chave]')].map((x) => x.dataset.chave);
   // com uma modalidade escolhida, saem os blocos que não separam por modalidade (evolução e entregadores)
   const md = d.modalidade;
+  pgmOn = d.visao === 'pgm';
+  const faixaPgm = pgmOn ? avisoPgm(d.diasSemBusca, 'data-visao-limpar') : '';
   const faixaMod = md ? `<div class="aviso mod-aviso"><i style="background:${COR[md]}"></i><span><b>Só ${esc(md)}</b> (prazo de ${prazoTxt(md)}): todos os números abaixo contam só essa modalidade. A evolução da demanda e o ranking de entregadores saem porque não são gravados por modalidade.</span><button type="button" class="pk-bt" data-mod-limpar>Ver todas</button></div>` : '';
-  $('#gerais').innerHTML = faixaMod + blocoKpis(a) + blocoModalidades(a) + blocoKm(a) + (md ? '' : blocoEvolucao() + blocoEntregadores(d)) + blocoRankings(a)
+  $('#gerais').innerHTML = faixaPgm + faixaMod + blocoKpis(a) + blocoModalidades(a) + blocoKm(a) + (md ? '' : blocoEvolucao() + blocoEntregadores(d)) + blocoRankings(a)
     + `<div class="grade2">${blocoMotivos(a)}${blocoHoras(a)}</div>` + blocoBandeiras(a)
     + `<section><h2>Todas as lojas</h2><p class="nota">${num(a.lojas.length)} lojas com pedido ${a.periodo ? 'no período' : 'no dia'}, da maior para a menor demanda.</p><p><input id="busca" type="search" placeholder="Buscar loja por número ou bairro" aria-label="Buscar loja" value="${esc(busca)}"></p><div id="todas">${blocoLojas(a)}</div></section>`
     + regras();
-  $('#busca').addEventListener('input', (e) => { busca = e.target.value; $('#todas').innerHTML = blocoLojas(a); });
+  $('#busca').addEventListener('input', (e) => { busca = e.target.value; pgmOn = d.visao === 'pgm'; $('#todas').innerHTML = blocoLojas(a); });
   $('#gerais [data-mod-limpar]')?.addEventListener('click', () => document.querySelector('#filtroPeriodo [data-mod=""]').click());
+  $('#gerais [data-visao-limpar]')?.addEventListener('click', () => document.querySelector('#filtroPeriodo [data-visao-g="bee"]').click());
   $('#periodoEnt')?.addEventListener('change', (e) => { periodoEnt = e.target.value; $('#corpoEnt').innerHTML = corpoEntregadores(d.entregadores); });
   for (const c of abertos) document.querySelector(`#gerais details[data-chave="${c}"]`)?.setAttribute('open', '');
   montarGraficos();
@@ -1275,7 +1293,7 @@ async function carregarPeriodo() {
   if (periodoEmVoo) return;
   periodoEmVoo = true;
   try {
-    dadosP = await (await fetch('/api/dados?' + new URLSearchParams({ de: periodo.de, ate: periodo.ate, mod: modSel }), { cache: 'no-store' })).json();
+    dadosP = await (await fetch('/api/dados?' + new URLSearchParams({ de: periodo.de, ate: periodo.ate, mod: modSel, visao: visaoG }), { cache: 'no-store' })).json();
     avisos(); desenharFiltro(); desenharGerais();
   } finally { periodoEmVoo = false; }
 }
@@ -1383,6 +1401,8 @@ function desenharFiltro() {
   if (document.activeElement !== $('#de') && document.activeElement !== $('#ate')) { $('#de').value = periodo.de; $('#ate').value = periodo.ate; }
   for (const b of f.querySelectorAll('[data-p]')) b.setAttribute('aria-pressed', String(b.dataset.p === presetAtivo));
   $('#fpMod').hidden = aba !== 'gerais'; // só os Dados gerais separam por modalidade
+  $('#fpVisao').hidden = aba !== 'gerais';
+  for (const b of f.querySelectorAll('[data-visao-g]')) b.setAttribute('aria-pressed', String(b.dataset.visaoG === visaoG));
   for (const b of f.querySelectorAll('[data-mod]')) b.setAttribute('aria-pressed', String(b.dataset.mod === modSel));
   const n = dias.filter((x) => x.dia >= periodo.de && x.dia <= periodo.ate).length;
   const total = periodo.de && periodo.ate ? Math.round((Date.parse(periodo.ate) - Date.parse(periodo.de)) / 86400e3) + 1 : 0;
@@ -1391,6 +1411,12 @@ function desenharFiltro() {
 $('#de').addEventListener('change', mudarPeriodo);
 $('#ate').addEventListener('change', mudarPeriodo);
 for (const b of document.querySelectorAll('#filtroPeriodo [data-p]')) b.addEventListener('click', () => aplicarPreset(b.dataset.p));
+for (const b of document.querySelectorAll('#filtroPeriodo [data-visao-g]')) b.addEventListener('click', () => {
+  if (visaoG === b.dataset.visaoG) return;
+  visaoG = b.dataset.visaoG;
+  try { localStorage.setItem('pm-visao-g', visaoG); } catch {}
+  desenharFiltro(); carregarPeriodo();
+});
 for (const b of document.querySelectorAll('#filtroPeriodo [data-mod]')) b.addEventListener('click', () => {
   modSel = b.dataset.mod;
   try { localStorage.setItem('pm-mod', modSel); } catch {}
@@ -1482,7 +1508,7 @@ addEventListener('scroll', () => { dica.style.display = 'none'; }, { passive: tr
 // Tudo vem de /api/lojas, calculado pedido a pedido só com a loja escolhida (ou o grupo inteiro) no período De/Até.
 // Visão da Análise de lojas: Bee (prazo da operação: 30, 60 e 120 min) ou cliente (60, 120 e 240 min).
 let visaoLojas = 'bee';
-try { if (localStorage.getItem('pm-visao') === 'cliente') visaoLojas = 'cliente'; } catch {}
+try { const v = localStorage.getItem('pm-visao'); if (v === 'cliente' || v === 'pgm') visaoLojas = v; } catch {}
 let aba = { '#lojas': 'lojas', '#gerais': 'gerais', '#cancelamentos': 'canc', '#evolucao': 'evolucao', '#visitas': 'visitas', '#black': 'black' }[location.hash] || 'vivo', lojaSel = '', lojasDados = null, lojasEmVoo = false;
 try { lojaSel = localStorage.getItem('pm-loja') || ''; } catch {}
 // Análise de lojas aceita várias lojas ao mesmo tempo (soma as entregas); a de cancelamentos segue com uma.
@@ -1778,12 +1804,14 @@ function desenharLojas() {
   if (a.semRegistro.length) avisos.push(`<div class="aviso erro"><b>Dias ainda sem pedidos um a um:</b> ${a.semRegistro.map(dataBr).join(', ')}. Eles estão sendo relidos e entram nos próximos minutos.</div>`);
   if (lojasSel.length && !selec.length) avisos.push('<div class="aviso">As lojas escolhidas não existem nesse período; mostrando o grupo inteiro.</div>');
 
-  const cliente = a.visao === 'cliente';
-  const filtro = `<section class="filtro-lojas${cliente ? ' visao-cliente' : ''}"><div class="topo-sec"><h2>Análise de lojas</h2><span class="sub">${faixaTxt}${a.fechado ? '' : ' · inclui hoje, ao vivo'} · período na barra acima</span></div>
+  const cliente = a.visao === 'cliente', pgmL = a.visao === 'pgm';
+  pgmOn = pgmL;
+  const filtro = `<section class="filtro-lojas${cliente ? ' visao-cliente' : ''}${pgmL ? ' visao-pgm' : ''}"><div class="topo-sec"><h2>Análise de lojas</h2><span class="sub">${faixaTxt}${a.fechado ? '' : ' · inclui hoje, ao vivo'} · período na barra acima</span></div>
     <div class="visao-linha"><span class="fp-rot">Visão do prazo</span><div class="evo-seg visao" role="group" aria-label="Visão do prazo">
-      <button type="button" data-visao="bee" aria-pressed="${!cliente}">Visão Bee <small>30 · 60 · 120 min</small></button>
-      <button type="button" data-visao="cliente" aria-pressed="${cliente}">Visão cliente <small>60 · 120 · 240 min</small></button></div>
-      <span class="sub">${cliente ? 'OTD, faixas e marcas de prazo contam o tempo total que o cliente aceita em cada modalidade.' : 'OTD, faixas e marcas de prazo contam o prazo da operação Bee.'}</span></div>
+      <button type="button" data-visao="bee" aria-pressed="${!cliente && !pgmL}">Visão Bee <small>30 · 60 · 120 min</small></button>
+      <button type="button" data-visao="cliente" aria-pressed="${cliente}">Visão cliente <small>60 · 120 · 240 min</small></button>
+      <button type="button" data-visao="pgm" aria-pressed="${pgmL}">Visão PGM <small>SE 20 + 20 min</small></button></div>
+      <span class="sub">${cliente ? 'OTD, faixas e marcas de prazo contam o tempo total que o cliente aceita em cada modalidade.' : pgmL ? 'Super Expressa no prazo com cada ponta em até 20 min; ponta 1 desde o início da busca.' : 'OTD, faixas e marcas de prazo contam o prazo da operação Bee.'}</span></div>
     ${seletorLojas(a.lojas)}</section>`;
 
   const kpis = `<section><h2>${titulo}</h2><p class="nota">Todos os números abaixo são só ${a.loja ? 'desta loja' : selec.length > 1 ? `destas ${num(selec.length)} lojas, somadas` : 'do grupo'} em ${faixaTxt}, contados pedido a pedido.</p>
@@ -1875,9 +1903,11 @@ function desenharLojas() {
   </ul></details></section>`;
 
   const abertos = [...document.querySelectorAll('#analise details[open][data-chave]')].map((x) => x.dataset.chave);
+  if (pgmL) avisos.push(avisoPgm(a.diasSemBusca, 'data-visao-l="bee"'));
   $('#analise').innerHTML = avisos.join('') + filtro + kpis + pontas + comparacao + `<div class="modgrid">${blocos}</div>` + faixasGeral + cancelamentos + regrasLojas;
   for (const k of abertos) document.querySelector(`#analise details[data-chave="${k}"]`)?.setAttribute('open', '');
   montarGraficos();
+  $('#analise [data-visao-l]')?.addEventListener('click', () => document.querySelector('#analise [data-visao="bee"]').click());
   for (const b of document.querySelectorAll('#analise [data-visao]')) b.addEventListener('click', () => {
     if (visaoLojas === b.dataset.visao) return;
     visaoLojas = b.dataset.visao;

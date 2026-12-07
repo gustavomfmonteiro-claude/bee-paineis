@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { configurar, coletar, entregadoresProximos, IDS_PRIORITARIAS, lerBuscando, lerEntregadores, ORDEM_MOD, P, pedidoBuscando, PRAZO_MOD, temAcesso, tempoOtd, VERSAO_DIA } from './coletor.mjs';
+import { configurar, coletar, entregadoresProximos, IDS_PRIORITARIAS, lerBuscando, lerEntregadores, ORDEM_MOD, P, pedidoBuscando, PGM_PONTA, PRAZO_MOD, temAcesso, tempoOtd, VERSAO_DIA } from './coletor.mjs';
 import { analisarCancelamentos, analisarDia, analisarLojas, evolucao, filtrarModalidade, PRAZO_CLIENTE, PRIORITARIAS, rankingEntregadores, somarDias } from './analise.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -336,10 +336,32 @@ function comNomePrioritarias(a) {
   return a;
 }
 
-function montarDados(diaPedido, dePedido, atePedido, modPedido) {
+// Visão PGM (só quando pedida): a ponta 1 passa a contar do início da busca por entregador (pgm1) em todas as
+// modalidades, e a Super Expressa fica no prazo com cada ponta em até 20 min (regra = 1, ver noPrazo). Expressa e
+// Econômica seguem o prazo Bee sem a espera. Dia lido antes da versão 5 não tem pgm1: a ponta 1 segue da criação.
+const cachePgm = new WeakMap();
+function visaoPgm(d) {
+  if (!d || !Array.isArray(d.pedidos)) return d;
+  let x = cachePgm.get(d);
+  if (x) return x;
+  const pedidos = d.pedidos.map((r) => {
+    if (r[P.st] !== 'F') return r;
+    const n = r.slice();
+    if (r[P.pgm1] != null) n[P.p1] = r[P.pgm1];
+    if (r[P.mod] === 'Super Expressa') n[P.regra] = 1;
+    return n;
+  });
+  x = semEspera({ ...d, pedidos });
+  cachePgm.set(d, x);
+  return x;
+}
+const semPgm1 = (dias) => dias.filter((d) => historico[d] && historico[d].versao !== VERSAO_DIA).length;
+
+function montarDados(diaPedido, dePedido, atePedido, modPedido, visaoPedido) {
   // mod: só os pedidos de uma modalidade (Super Expressa, Expressa, Econômica); vazio = todas
   const mod = ORDEM_MOD.includes(modPedido) ? modPedido : null;
-  const dDe = (d) => (mod ? filtrarModalidade(historico[d], mod) : historico[d]);
+  const pgm = visaoPedido === 'pgm';
+  const dDe = (d) => { const x = pgm ? visaoPgm(historico[d]) : historico[d]; return mod ? filtrarModalidade(x, mod) : x; };
   const lista = Object.keys(historico).sort().reverse();
   let de = ehData(dePedido) ? dePedido : null, ate = ehData(atePedido) ? atePedido : null;
   if (de && ate && de > ate) [de, ate] = [ate, de];
@@ -355,6 +377,7 @@ function montarDados(diaPedido, dePedido, atePedido, modPedido) {
     atual: base ? comNomePrioritarias(analisarDia(base)) : null,
     periodoPedido: de || ate ? { de, ate, vazio: !noPeriodo.length } : null,
     modalidade: mod,
+    visao: pgm ? 'pgm' : 'bee', diasSemBusca: pgm ? semPgm1(noPeriodo.length ? noPeriodo : [dia]) : 0,
     entregadores: rankingEntregadores(porDia, hoje()),
     coletas: [...coletas].reverse().slice(0, 15),
     uso, kpiMinutos: KPI_MS / 60e3, buscaSegundos: BUSCA_MS / 1000,
@@ -373,14 +396,15 @@ function catalogoNomes() {
   return c;
 }
 
-function montarLojas(dePedido, atePedido, loja, analisar = analisarLojas) {
+function montarLojas(dePedido, atePedido, loja, analisar = analisarLojas, deDia = (x) => x) {
   const lista = Object.keys(historico).sort();
   let de = ehData(dePedido) ? dePedido : null, ate = ehData(atePedido) ? atePedido : null;
   if (de && ate && de > ate) [de, ate] = [ate, de];
   let dias = de || ate ? lista.filter((d) => (!de || d >= de) && (!ate || d <= ate)) : [];
   const vazio = (de || ate) && !dias.length;
   if (!dias.length && lista.length) dias = [lista[lista.length - 1]];
-  const r = dias.length ? analisar(dias.map((d) => historico[d]), /^\d+(,\d+)*$/.test(loja || '') ? loja : '', catalogoNomes()) : null;
+  const r = dias.length ? analisar(dias.map((d) => deDia(historico[d])), /^\d+(,\d+)*$/.test(loja || '') ? loja : '', catalogoNomes()) : null;
+  if (r && deDia === visaoPgm) { r.visao = 'pgm'; r.diasSemBusca = semPgm1(dias); }
   return JSON.stringify({ gerado_em: new Date().toISOString(), primeiro: lista[0] || null, ultimo: lista[lista.length - 1] || null, periodoVazio: !!vazio, analise: r });
 }
 
@@ -524,13 +548,15 @@ http.createServer((req, res) => {
   }
   if (url.pathname === '/api/dados') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    return res.end(montarDados(url.searchParams.get('dia'), url.searchParams.get('de'), url.searchParams.get('ate'), url.searchParams.get('mod')));
+    return res.end(montarDados(url.searchParams.get('dia'), url.searchParams.get('de'), url.searchParams.get('ate'), url.searchParams.get('mod'), url.searchParams.get('visao')));
   }
   if (url.pathname === '/api/lojas') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     // visao=cliente: OTD e faixas contra o prazo do cliente (60, 120 e 240 min) em vez do prazo Bee
-    const cliente = url.searchParams.get('visao') === 'cliente';
-    return res.end(montarLojas(url.searchParams.get('de'), url.searchParams.get('ate'), url.searchParams.get('loja'), (d, l, c) => analisarLojas(d, l, cliente ? PRAZO_CLIENTE : undefined, c)));
+    // visao=pgm: ponta 1 desde o início da busca e Super Expressa com 20 + 20 min (marca de 40 min nas barras)
+    const visao = url.searchParams.get('visao'), cliente = visao === 'cliente', pgm = visao === 'pgm';
+    const prazos = cliente ? PRAZO_CLIENTE : pgm ? { ...PRAZO_MOD, 'Super Expressa': 2 * PGM_PONTA } : undefined;
+    return res.end(montarLojas(url.searchParams.get('de'), url.searchParams.get('ate'), url.searchParams.get('loja'), (d, l, c) => analisarLojas(d, l, prazos, c), pgm ? visaoPgm : undefined));
   }
   if (url.pathname === '/api/evolucao-lojas') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });

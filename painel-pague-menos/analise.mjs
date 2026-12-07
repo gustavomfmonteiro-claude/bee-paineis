@@ -1,5 +1,5 @@
 // Transforma um dia coletado nos KPIs, rankings, orientações e lojas prioritárias do painel e do relatório.
-import { IDS_PRIORITARIAS, LOJAS_ENTREGADORES, PRAZO_MOD, ORDEM_MOD, P, tempoOtd } from './coletor.mjs';
+import { IDS_PRIORITARIAS, LOJAS_ENTREGADORES, PRAZO_MOD, ORDEM_MOD, P, tempoOtd, noPrazo } from './coletor.mjs';
 
 export const PRIORITARIAS = ['678', '7300', '933', '495', '890', '7362', '839', '7356', '63', '715', '7515', '283', '51', '237', '7192', '1408', '1268', '616', '649', '7190', '7272', '938'];
 const MIN_DEMANDA_TAXA = 10;   // volume mínimo para taxa e tempo médio entrarem em ranking ou orientação
@@ -316,7 +316,7 @@ function quadroKm(regs) {
       }
       if (r[P.espera] != null) { x.esp += r[P.espera]; x.espN++; }
       const prazo = PRAZO_MOD[r[P.mod]];
-      if (prazo && r[P.total] != null) { x.modN++; if (tempoOtd(r) <= prazo + EPS) x.modOn++; }
+      if (prazo && r[P.total] != null) { x.modN++; if (noPrazo(r, prazo)) x.modOn++; }
     }
   }
   const linha = (rotulo, x) => ({
@@ -387,7 +387,7 @@ function acumular(a, r, prazo) {
   if (r[P.st] === 'F') {
     a.fin++;
     const t = r[P.total]; // total real (ponta 1 + espera + ponta 2); o OTD desconta a espera
-    if (t != null) { a.tot += t; a.totN++; if (prazo) { a.n++; if (tempoOtd(r) <= prazo + EPS) a.on++; } }
+    if (t != null) { a.tot += t; a.totN++; if (prazo) { a.n++; if (noPrazo(r, prazo)) a.on++; } }
     if (r[P.p1] != null) { a.p1 += r[P.p1]; a.p1N++; }
     if (r[P.espera] != null) { a.esp += r[P.espera]; a.espN++; }
     if (r[P.p2] != null) { a.p2 += r[P.p2]; a.p2N++; }
@@ -662,7 +662,7 @@ export function filtrarModalidade(d, mod) {
       l.fin++; horas[h][1]++; M.fin++;
       if (r[P.espera] != null) { l.espSoma += r[P.espera]; l.espN++; }
       const prazo = PRAZO_MOD[r[P.mod]], t = tempoOtd(r);
-      if (prazo && t != null) { M.n++; M.soma += t; if (t <= prazo + EPS) M.on++; }
+      if (prazo && t != null) { M.n++; M.soma += t; if (noPrazo(r, prazo)) M.on++; }
       const a = r[P.p1], b = r[P.p2];
       if (a != null && b != null) {
         l.otdN++; l.p1Soma += a; l.p2Soma += b;

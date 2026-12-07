@@ -22,16 +22,25 @@ export const PRAZO_MOD = { 'Super Expressa': 30, Expressa: 60, 'Econômica': 120
 export const ORDEM_MOD = ['Super Expressa', 'Expressa', 'Econômica', 'Agendada', 'Padrão'];
 export const modalidadeDe = (p) => MODALIDADES[Number(p.time_to_delivery)] || (p.schedule_time ? 'Agendada' : 'Padrão');
 // Dia gravado numa versão anterior é relido pelo servidor. 3 = pedidos um a um e Econômica com 2 h; 4 = tempos com 3 casas.
-export const VERSAO_DIA = 4;
+export const VERSAO_DIA = 5; // 5: ponta 1 também contada do início da busca (pgm1), para a visão PGM
 // Pedido gravado um a um para a análise de lojas, sem dado de cliente, endereço ou entregador:
 // [loja, modalidade, situação F/C/A, hora, aceite, sem busca 0/1, ponta 1, espera na loja, ponta 2, total, km,
 //  min da busca ao cancelamento, min da criação ao cancelamento]. Tempos em minutos com 3 casas (a comparação com o prazo usa a folga EPS da análise); null = sem carimbo.
-export const P = { loja: 0, mod: 1, st: 2, hora: 3, aceite: 4, semBusca: 5, p1: 6, espera: 7, p2: 8, total: 9, km: 10, cancBusca: 11, cancCriacao: 12 };
+export const P = { loja: 0, mod: 1, st: 2, hora: 3, aceite: 4, semBusca: 5, p1: 6, espera: 7, p2: 8, total: 9, km: 10, cancBusca: 11, cancCriacao: 12, pgm1: 13, regra: 14 };
+// Visão PGM: Super Expressa no prazo quando a ponta 1 (início da busca -> chegada à loja) e a ponta 2 (saída da loja ->
+// chegada ao cliente) ficam cada uma em até 20 min. `regra` = 1 só existe nas cópias da visão PGM (server.mjs).
+export const PGM_PONTA = 20;
 // Tempo que conta para o OTD: da criação do pedido à chegada ao cliente, sem a espera na loja (chegada do
 // entregador à loja até a saída dele). Sem o registro da espera, vale o tempo inteiro.
+export function noPrazo(r, prazo) {
+  if (r[P.regra] === 1 && r[P.p1] != null && r[P.p2] != null) return r[P.p1] <= PGM_PONTA + 0.0011 && r[P.p2] <= PGM_PONTA + 0.0011;
+  const t = tempoOtd(r), lim = r[P.regra] === 1 ? 2 * PGM_PONTA : prazo; // sem uma das pontas: 40 min no total
+  return t != null && lim != null && t <= lim + 0.0011;
+}
 export function tempoOtd(r) {
   const t = r[P.total];
   if (t == null) return null;
+  if (r[P.regra] === 1 && r[P.p1] != null && r[P.p2] != null) return Math.round((r[P.p1] + r[P.p2]) * 1000) / 1000;
   return r[P.espera] != null ? Math.max(0, Math.round((t - r[P.espera]) * 1000) / 1000) : t;
 }
 const um = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
@@ -280,7 +289,7 @@ function somar(dias, p) {
 
   const km = Number(p.distance) > 0 ? Number(p.distance) / 1000 : null;
   const reg = [id, mod, st === '50' ? 'F' : st === '60' ? 'C' : 'A', hora.slice(0, 5), um(ac), d.accepted_at && !busca ? 1 : 0,
-    null, null, null, null, km == null ? null : Math.round(km * 100) / 100, null, null];
+    null, null, null, null, km == null ? null : Math.round(km * 100) / 100, null, null, null];
   D.pedidos.push(reg);
 
   if (st === '50') {
@@ -291,6 +300,7 @@ function somar(dias, p) {
     reg[P.espera] = um(valido(minutos(d.arrival_at_origin, d.departure_at_origin)));
     reg[P.p2] = um(valido(minutos(d.departure_at_origin, d.arrival_at_destination)));
     reg[P.total] = um(valido(minutos(criado, d.arrival_at_destination), 480));
+    reg[P.pgm1] = um(valido(minutos(inicioBusca(p), d.arrival_at_origin)));
     const t = prazo ? tempoOtd(reg) : null;
     if (t != null) { M.n++; M.soma += t; if (t <= prazo + 0.0011) M.on++; }
     if (reg[P.espera] != null) { l.espSoma = (l.espSoma || 0) + reg[P.espera]; l.espN = (l.espN || 0) + 1; }
