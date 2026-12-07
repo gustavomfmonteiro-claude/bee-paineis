@@ -551,6 +551,14 @@ button.bt-mod:focus-visible{outline:2px solid var(--bee);outline-offset:2px}
 .kpi small.espera-sep{display:block;margin-top:8px;color:var(--ink2)}.kpi small.espera-sep .v{color:var(--ink);font-weight:700}
 .pontas3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:6px 0 2px}.pontas3>div{min-width:0}.pontas3 b{font-size:22px;margin:3px 0 1px}.pontas3 small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pontas3 .cons{border-left:1px solid var(--line,rgba(255,255,255,.1));padding-left:10px}
 #fpMod[hidden]{display:none}
+#fpLojas[hidden]{display:none}
+#fpLojas .pk2{margin-top:0}
+#fpLojas .pk2-abre{min-width:210px;max-width:290px}
+#fpLojas .pk2-linha{flex-wrap:nowrap;gap:6px}
+#fpLojas .pk-bt{white-space:nowrap}
+#fpLojas .pk2-abre span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filtro-periodo:has(.pk2){position:relative;z-index:7}
+.filtro-periodo:has(.pk2-pop:not([hidden])){z-index:30}
 .fp-mod button{display:inline-flex;align-items:center;gap:7px}.fp-mod button i{width:9px;height:9px;border-radius:50%;flex:none}
 .fp-mod button[aria-pressed="true"] i{box-shadow:0 0 0 2px rgba(16,19,10,.55)}
 .mod-aviso{display:flex;align-items:center;gap:10px}.mod-aviso span{flex:1}.mod-aviso b{display:inline;color:var(--ink)}.mod-aviso>i{width:11px;height:11px;border-radius:50%;flex:none}.mod-aviso .pk-bt{margin-left:auto}
@@ -705,6 +713,7 @@ section:has(.pk2-pop:not([hidden])){z-index:30}
     <div id="fpVisao"><span class="fp-rot">Visão do OTD</span><div class="fp-presets fp-visao" role="group" aria-label="Visão do OTD">
       <button type="button" data-visao-g="bee">Visão Bee</button><button type="button" data-visao-g="pgm">Visão PGM</button></div></div>
     <div class="fp-datas"><label class="per" for="de">De<input type="date" id="de"></label><label class="per" for="ate">Até<input type="date" id="ate"></label></div>
+    <div id="fpLojas" hidden></div>
     <div class="fp-resumo" id="fpResumo"></div>
   </div>
   <div id="avisos"></div>
@@ -1479,7 +1488,7 @@ function desenharGerais() {
   const selG = (d.lojasSel || []).map((id) => porIdF[id]).filter(Boolean);
   const comLojas = selG.length > 0;
   const tituloLojas = !comLojas ? 'Grupo inteiro · todas as lojas Pague Menos e Extrafarma' : selG.length === 1 ? `Só a loja ${esc(selG[0].num)} · ${esc(selG[0].bairro)}` : `Só ${num(selG.length)} lojas somadas: ${selG.slice(0, 8).map((l) => esc(l.num)).join(', ')}${selG.length > 8 ? '…' : ''}`;
-  const secLojas = `<section class="filtro-lojas filtro-lojas-g"><div class="topo-sec"><h2>Lojas</h2><span class="sub">${tituloLojas}</span></div>${seletorLojas(lojasF)}${comLojas ? '<p class="nota">Todos os números abaixo contam só as lojas escolhidas. A evolução da demanda e o ranking de entregadores saem porque não são separados por loja.</p>' : ''}</section>`;
+  const secLojas = comLojas ? `<div class="aviso mod-aviso"><span><b>${tituloLojas}.</b> Todos os números abaixo contam só as lojas escolhidas no filtro Lojas, na barra acima. A evolução da demanda e o ranking de entregadores saem porque não são separados por loja.</span></div>` : '';
   $('#gerais').innerHTML = secLojas + faixaPgm + faixaMod + blocoKpis(a) + blocoModalidades(a) + blocoKm(a) + (md || comLojas ? '' : blocoEvolucao() + blocoEntregadores(d)) + blocoRankings(a)
     + `<div class="grade2">${blocoMotivos(a)}${blocoHoras(a)}</div>` + blocoBandeiras(a)
     + `<section><h2>Todas as lojas</h2><p class="nota">${num(a.lojas.length)} lojas com pedido ${a.periodo ? 'no período' : 'no dia'}, da maior para a menor demanda.</p><p><input id="busca" type="search" placeholder="Buscar loja por número ou bairro" aria-label="Buscar loja" value="${esc(busca)}"></p><div id="todas">${blocoLojas(a)}</div></section>`
@@ -1489,7 +1498,7 @@ function desenharGerais() {
   $('#gerais [data-visao-limpar]')?.addEventListener('click', () => document.querySelector('#filtroPeriodo [data-visao-g="bee"]').click());
   $('#periodoEnt')?.addEventListener('change', (e) => { periodoEnt = e.target.value; $('#corpoEnt').innerHTML = corpoEntregadores(d.entregadores); });
   for (const c of abertos) document.querySelector(`#gerais details[data-chave="${c}"]`)?.setAttribute('open', '');
-  ligarSeletorLojas({ lojas: lojasF });
+  barraLojas(lojasF);
   montarGraficos();
 }
 
@@ -1621,6 +1630,7 @@ function desenharFiltro() {
   for (const b of f.querySelectorAll('[data-p]')) b.setAttribute('aria-pressed', String(b.dataset.p === presetAtivo));
   $('#fpMod').hidden = aba !== 'gerais'; // só os Dados gerais separam por modalidade
   $('#fpVisao').hidden = aba !== 'gerais';
+  if (!ABAS_LOJAS.includes(aba)) { $('#fpLojas').hidden = true; $('#fpLojas').innerHTML = ''; }
   for (const b of f.querySelectorAll('[data-visao-g]')) b.setAttribute('aria-pressed', String(b.dataset.visaoG === visaoG));
   for (const b of f.querySelectorAll('[data-mod]')) b.setAttribute('aria-pressed', String(b.dataset.mod === modSel));
   const n = dias.filter((x) => x.dia >= periodo.de && x.dia <= periodo.ate).length;
@@ -1809,8 +1819,18 @@ function listaLojasPk(a) {
   const p = a.lojas.filter((l) => l.prio && !P2.includes(l.num) && ok(l)), p2 = a.lojas.filter((l) => P2.includes(l.num) && ok(l)), d = a.lojas.filter((l) => !l.prio && !P2.includes(l.num) && ok(l));
   return (p.length ? `<div class="pk-grupo">Lojas prioritárias</div>${p.map(linha).join('')}` : '') + (p2.length ? `<div class="pk-grupo">Lojas prioritárias · 2º player</div>${p2.map(linha).join('')}` : '') + (d.length ? `<div class="pk-grupo">Demais lojas, da maior demanda para a menor</div>${d.map(linha).join('')}` : '') || '<p class="vazio">Nenhuma loja com esse nome ou número.</p>';
 }
+// Seletor de lojas na barra de filtros (Dados gerais, Análise de lojas, Evolução e Análise de cancelamentos):
+// uma só escolha (lojasSel) para todas as abas.
+const ABAS_LOJAS = ['gerais', 'lojas', 'evolucao', 'canc'];
+function barraLojas(lojas) {
+  const f = $('#fpLojas');
+  if (!f || !ABAS_LOJAS.includes(aba)) return;
+  f.hidden = false;
+  f.innerHTML = seletorLojas(lojas);
+  ligarSeletorLojas({ lojas });
+}
 function ligarSeletorLojas(a) {
-  const box = document.querySelector(`#${aba === 'evolucao' ? 'evolucao' : aba === 'gerais' ? 'gerais' : 'analise'} .pk2`);
+  const box = document.querySelector('#fpLojas .pk2');
   if (!box) return;
   const redesenhar = () => { const pos = $('#pkBusca')?.selectionStart; box.outerHTML = seletorLojas(a.lojas); ligarSeletorLojas(a); const n = $('#pkBusca'); if (n && pkAberto && pos != null) { n.focus(); n.setSelectionRange(pos, pos); } };
   $('#pkBusca')?.addEventListener('input', (e) => { pkBusca = e.target.value; $('#pkLista').innerHTML = listaLojasPk(a); });
@@ -1838,7 +1858,7 @@ function aplicarLojas() {
   lojasSel = [...pkPend];
   pkAberto = false;
   try { localStorage.setItem('pm-lojas-sel', JSON.stringify(lojasSel)); } catch {}
-  if (aba === 'evolucao') desenharEvo(); else if (aba === 'gerais') carregarPeriodo(); else carregarLojas();
+  if (aba === 'evolucao') desenharEvo(); else if (aba === 'gerais') carregarPeriodo(); else if (aba === 'canc') carregarCanc(); else carregarLojas();
 }
 
 // Evolução da demanda das lojas escolhidas (ou do grupo), por dia, semana, quinzena ou mês, no período do filtro.
@@ -1974,8 +1994,7 @@ function desenharEvo() {
   const botoes = [['dia', 'Diária'], ['semana', 'Semanal'], ['quinzena', 'Quinzenal'], ['mes', 'Mensal']].map(([v, r]) => `<button type="button" data-evo-gran="${v}" aria-pressed="${gran === v}">${r}</button>`).join('');
   const titulo = sel.length === 1 ? `Loja ${esc(alvo[0].num)} · ${esc(alvo[0].bairro)}` : sel.length ? `${num(sel.length)} lojas somadas` : 'Grupo inteiro · Pague Menos + Extrafarma';
   $('#evolucao').innerHTML = `<section class="filtro-lojas"><div class="topo-sec"><h2>Evolução da demanda</h2><div class="evo-seg" role="group" aria-label="Agrupar por">${botoes}</div></div>
-      <p class="nota">${faixa} · período na barra acima (use "Este ano" para ver desde ${j.primeiro ? dataBr(j.primeiro) : 'março'}). Cada período é comparado pela média de pedidos por dia, então semana, quinzena ou mês incompletos comparam de forma justa.</p>
-      ${seletorLojas(pkL)}</section>
+      <p class="nota">${faixa} · período na barra acima (use "Este ano" para ver desde ${j.primeiro ? dataBr(j.primeiro) : 'março'}). Cada período é comparado pela média de pedidos por dia, então semana, quinzena ou mês incompletos comparam de forma justa.</p></section>
     ${blocoMensal(j, sel, titulo)}
     <section class="hud"><div class="topo-sec"><h2>${titulo}</h2><span class="sub">por ${rotG}</span></div>
       <div class="rk">
@@ -2001,7 +2020,7 @@ function desenharEvo() {
   if (abertoTodas) document.querySelector('#evolucao details[data-chave="evo-todas"]')?.setAttribute('open', '');
   montarGraficos();
   pkPend = new Set(lojasSel);
-  ligarSeletorLojas({ lojas: pkL });
+  barraLojas(pkL);
   for (const b of document.querySelectorAll('#evolucao [data-evo-prazo]')) b.addEventListener('click', () => { evoPrazo = b.dataset.evoPrazo; try { localStorage.setItem('pm-evo-prazo', evoPrazo); } catch {} desenharEvo(); });
   document.querySelector('#evolucao details[data-chave="evo-mods"]')?.addEventListener('toggle', (e) => { evoModsAberto = e.target.open; if (e.target.open) montarGraficos(); });
   for (const b of document.querySelectorAll('#evolucao [data-evo-gran]')) b.addEventListener('click', () => { evoGranL = b.dataset.evoGran; try { localStorage.setItem('pm-evo-gran', evoGranL); } catch {} desenharEvo(); });
@@ -2031,8 +2050,7 @@ function desenharLojas() {
       <button type="button" data-visao="bee" aria-pressed="${!cliente && !pgmL}">Visão Bee <small>30 · 60 · 120 min</small></button>
       <button type="button" data-visao="cliente" aria-pressed="${cliente}">Visão cliente <small>60 · 120 · 240 min</small></button>
       <button type="button" data-visao="pgm" aria-pressed="${pgmL}">Visão PGM <small>SE 20 + 20 min</small></button></div>
-      <span class="sub">${cliente ? 'OTD, faixas e marcas de prazo contam o tempo total que o cliente aceita em cada modalidade.' : pgmL ? 'Só a Super Expressa muda: OTD = ponta 1 (desde o início da busca) + ponta 2 em até 40 min; cada ponta tem meta de 20 min. As outras seguem a visão Bee.' : 'OTD, faixas e marcas de prazo contam o prazo da operação Bee.'}</span></div>
-    ${seletorLojas(a.lojas)}</section>`;
+      <span class="sub">${cliente ? 'OTD, faixas e marcas de prazo contam o tempo total que o cliente aceita em cada modalidade.' : pgmL ? 'Só a Super Expressa muda: OTD = ponta 1 (desde o início da busca) + ponta 2 em até 40 min; cada ponta tem meta de 20 min. As outras seguem a visão Bee.' : 'OTD, faixas e marcas de prazo contam o prazo da operação Bee.'}</span></div></section>`;
 
   const kpis = `<section><h2>${titulo}</h2><p class="nota">Todos os números abaixo são só ${a.loja ? 'desta loja' : selec.length > 1 ? `destas ${num(selec.length)} lojas, somadas` : 'do grupo'} em ${faixaTxt}, contados pedido a pedido.</p>
     <div class="kpis">
@@ -2136,7 +2154,7 @@ function desenharLojas() {
     carregarLojas();
   });
   pkPend = new Set(lojasSel);
-  ligarSeletorLojas(a);
+  barraLojas(a.lojas);
 }
 
 for (const b of document.querySelectorAll('.abas button')) b.addEventListener('click', () => {
@@ -2152,7 +2170,7 @@ async function carregarCanc() {
   if (cancEmVoo) return;
   cancEmVoo = true;
   try {
-    const qs = new URLSearchParams({ de: periodo.de, ate: periodo.ate, loja: lojaSel });
+    const qs = new URLSearchParams({ de: periodo.de, ate: periodo.ate, loja: lojasSel.join(',') });
     cancDados = await (await fetch('/api/cancelamentos?' + qs, { cache: 'no-store' })).json();
     desenharCanc();
   } catch (e) {
@@ -2196,11 +2214,10 @@ function desenharCanc() {
   const faixaTxt = a.de === a.ate ? dataBr(a.de) : `${dataBr(a.de)} a ${dataBr(a.ate)}`;
   const daLoja = !!a.loja;
   const refG = (v) => (daLoja ? ` · grupo ${pc(v)}` : '');
-  const titulo = daLoja ? `Loja ${esc(a.loja.num)} · ${esc(a.loja.bairro)} <small class="selo">${a.loja.band === 'EF' ? 'Extrafarma' : 'Pague Menos'}</small>` : 'Grupo inteiro · Pague Menos + Extrafarma';
+  const titulo = !daLoja ? 'Grupo inteiro · Pague Menos + Extrafarma' : a.loja.multi ? `${num(a.loja.multi)} lojas somadas <small class="selo">${esc(a.loja.bairro)}</small>` : `Loja ${esc(a.loja.num)} · ${esc(a.loja.bairro)} <small class="selo">${a.loja.band === 'EF' ? 'Extrafarma' : 'Pague Menos'}</small>`;
   const opcoes = (prio) => a.lojas.filter((l) => l.prio === prio).map((l) => `<option value="${l.id}"${l.id === lojaSel ? ' selected' : ''}>${esc(l.num || '—')} · ${esc(l.bairro)} (${l.band}) · ${num(l.canc)} canc. de ${num(l.dem)}</option>`).join('');
 
-  const filtro = `<section class="filtro-lojas"><div class="topo-sec"><h2>Cancelamentos</h2><span class="sub">${faixaTxt}${a.fechado ? '' : ' · inclui hoje, ao vivo'} · período na barra acima</span></div>
-    <label class="per" for="selLojaCanc">Loja<select id="selLojaCanc"><option value="">Análise geral · todas as lojas (${num(a.lojas.length)})</option><optgroup label="Lojas prioritárias">${opcoes(true)}</optgroup><optgroup label="Demais lojas, das que mais cancelam para as que menos cancelam">${opcoes(false)}</optgroup></select></label></section>`;
+  const filtro = `<section class="filtro-lojas"><div class="topo-sec"><h2>Cancelamentos</h2><span class="sub">${faixaTxt}${a.fechado ? '' : ' · inclui hoje, ao vivo'} · período na barra acima</span></div></section>`;
 
   const kpis = `<section><h2>${titulo}</h2><p class="nota">${daLoja ? 'Números só desta loja; ao lado, a referência do grupo no mesmo período.' : 'Grupo inteiro no período. Escolha uma loja para ver os problemas da unidade.'}</p>
     <div class="kpis">
@@ -2282,8 +2299,10 @@ function desenharCanc() {
   $('#cancel').innerHTML = filtro + kpis + atencao + minuto + km + modalidade + hora + motivos + perdidas + ranking + lista + regrasC;
   for (const k of abertos) document.querySelector(`#cancel details[data-chave="${k}"]`)?.setAttribute('open', '');
   montarGraficos();
-  const escolher = (id) => { lojaSel = id; try { localStorage.setItem('pm-loja', lojaSel); } catch {} carregarCanc(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  $('#selLojaCanc').addEventListener('change', (e) => escolher(e.target.value));
+  // clique numa loja do ranking: passa a ser a escolha de lojas (de todas as abas)
+  const escolher = (id) => { lojasSel = id ? [id] : []; pkPend = new Set(lojasSel); try { localStorage.setItem('pm-lojas-sel', JSON.stringify(lojasSel)); } catch {} carregarCanc(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  pkPend = new Set(lojasSel);
+  barraLojas(a.lojas);
   for (const tr of document.querySelectorAll('#cancel tr.clica')) tr.addEventListener('click', () => escolher(tr.dataset.loja));
 }
 

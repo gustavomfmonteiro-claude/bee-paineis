@@ -596,14 +596,16 @@ export function analisarCancelamentos(dias, loja, catalogo = {}) {
   for (const id of Object.keys(nomes)) cancPorLoja[id] ||= 0;
   const lojas = Object.keys(nomes).map((id) => ({ id, ...identificar(nomes[id]), dem: demanda[id], canc: cancPorLoja[id], prio: PRIORITARIAS.includes(identificar(nomes[id]).num) }))
     .sort((a, b) => Number(b.prio) - Number(a.prio) || b.canc - a.canc || b.dem - a.dem);
-  const escolhida = loja && nomes[loja] ? String(loja) : '';
+  // uma loja ou várias (ids separados por vírgula), somadas; vazio = grupo inteiro
+  const selC = new Set(String(loja || '').split(',').map((x) => x.trim()).filter((x) => nomes[x]));
+  const escolhida = selC.size ? [...selC].join(',') : '';
   const todosR = [], todosC = [];
   for (const d of dias) {
     for (const r of d.pedidos || []) todosR.push(r);
     for (const c of d.cancs) todosC.push({ ...c, dia: d.dia });
   }
-  const regs = escolhida ? todosR.filter((r) => r[P.loja] === escolhida) : todosR;
-  const cancs = escolhida ? todosC.filter((c) => c.l === escolhida) : todosC;
+  const regs = escolhida ? todosR.filter((r) => selC.has(String(r[P.loja]))) : todosR;
+  const cancs = escolhida ? todosC.filter((c) => selC.has(String(c.l))) : todosC;
   const resumo = resumoCanc(regs, cancs), grupo = resumoCanc(todosR, todosC);
 
   // minuto a minuto: quanto tempo de busca até cancelar, operacional × não operacional
@@ -696,7 +698,9 @@ export function analisarCancelamentos(dias, loja, catalogo = {}) {
 
   return {
     de: dias[0]?.dia || null, ate: dias[dias.length - 1]?.dia || null, fechado: dias.every((d) => d.fechado),
-    loja: escolhida ? lojas.find((l) => l.id === escolhida) : null, lojas, minBusca: MIN_BUSCA,
+    loja: !escolhida ? null : selC.size === 1 ? lojas.find((l) => l.id === escolhida)
+      : { id: escolhida, multi: selC.size, num: '', band: '', bairro: lojas.filter((l) => selC.has(l.id)).map((l) => l.num).join(', ') },
+    lojas, minBusca: MIN_BUSCA,
     resumo, grupo, minutos, semMinuto, kms, semKm, semKmCanc, modalidades, horas, motivos, grupos, fases, ranking, atencao,
     perdidas: analisarPerdidas(cancs, regs, nomes, demanda),
     lista, listaCortada: cancs.length > LIMITE_LISTA, pendentes: cancs.filter((c) => c.pendente).length,
