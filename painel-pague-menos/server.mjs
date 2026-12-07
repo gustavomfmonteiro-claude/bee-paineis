@@ -224,6 +224,8 @@ async function atualizarVersao() {
       lendo = false;
       emitir();
     }
+    // o ao vivo tem prioridade: a leitura dos indicadores que ficou esperando roda antes do próximo dia
+    if (indicadoresPendentes) await lerIndicadores();
   }
 }
 

@@ -536,6 +536,107 @@ header.topo .marca{display:flex;align-items:center;gap:14px;flex-wrap:nowrap;min
 .selo{font:500 11px var(--mono);color:var(--ink3);margin-left:6px;letter-spacing:.03em}
 .grade2.dentro{margin:6px 0 0}
 td.quente{color:var(--warn);font-weight:600}
+/* ================================================================ tema tecnológico (camada final)
+   Vidro escuro com borda em degradê, grade técnica no fundo, ciano como segundo acento (o amarelo Bee
+   continua o acento principal), cantos de HUD, números com brilho e microinterações. Só visual. */
+:root{
+  --cy:#3DD6F5; --cy-d:rgba(61,214,245,.12); --cy-l:rgba(61,214,245,.35);
+  --vidro:rgba(10,16,28,.66); --vidro2:rgba(14,22,38,.78);
+  --borda-tech:linear-gradient(135deg,rgba(255,210,0,.34),rgba(61,214,245,.16) 38%,rgba(148,170,196,.07) 70%,rgba(61,214,245,.18));
+}
+body{background-color:#03060D}
+body::before{
+  background-image:
+    radial-gradient(1100px 560px at 10% -12%, rgba(255,210,0,.10), transparent 64%),
+    radial-gradient(1000px 620px at 100% -8%, rgba(61,214,245,.11), transparent 60%),
+    radial-gradient(900px 700px at 50% 120%, rgba(57,135,229,.08), transparent 60%),
+    linear-gradient(rgba(61,214,245,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(61,214,245,.045) 1px, transparent 1px);
+  background-size:auto,auto,auto,44px 44px,44px 44px;
+}
+/* varredura lenta sobre a grade */
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,transparent 0,rgba(61,214,245,.05) 50%,transparent 100%);background-size:100% 340px;background-repeat:no-repeat;
+  animation:varre 9s linear infinite;opacity:.8}
+@keyframes varre{from{background-position:0 -340px}to{background-position:0 calc(100vh + 340px)}}
+
+/* superfícies de vidro com borda em degradê */
+section,.kpi,.filtro-periodo{
+  background:linear-gradient(180deg,rgba(18,28,46,.70),var(--vidro)) padding-box, var(--borda-tech) border-box;
+  border:1px solid transparent;
+  backdrop-filter:blur(10px) saturate(130%);-webkit-backdrop-filter:blur(10px) saturate(130%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 18px 44px -26px rgba(0,0,0,.95),0 0 0 1px rgba(0,0,0,.25);
+}
+section{position:relative}
+/* cantos de HUD em ciano (as seções .hud mantêm os cantos amarelos) */
+section:not(.hud)::after{content:"";position:absolute;inset:-1px;border-radius:var(--raio);pointer-events:none;
+  background:
+    linear-gradient(var(--cy),var(--cy)) top left/14px 1.5px,
+    linear-gradient(var(--cy),var(--cy)) top left/1.5px 14px,
+    linear-gradient(var(--cy),var(--cy)) bottom right/14px 1.5px,
+    linear-gradient(var(--cy),var(--cy)) bottom right/1.5px 14px;
+  background-repeat:no-repeat;opacity:.55;filter:drop-shadow(0 0 4px rgba(61,214,245,.6))}
+.kpi{transition:transform .2s ease,box-shadow .2s ease}
+.kpi:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 22px 48px -24px rgba(0,0,0,.95),0 0 26px -10px rgba(61,214,245,.45)}
+.kpi span.rot{color:#8FA3BA;letter-spacing:.14em}
+.kpi b{text-shadow:0 0 24px rgba(242,245,249,.10)}
+
+/* títulos: barra com brilho e linha técnica que se estende */
+h2{letter-spacing:.11em}
+h2::before{width:3px;background:linear-gradient(180deg,var(--bee),#FF9A3C);box-shadow:0 0 10px rgba(255,210,0,.65)}
+section > h2:first-child{display:flex;align-items:center;gap:12px}
+section > h2:first-child::after{content:"";flex:1;height:1px;min-width:24px;background:linear-gradient(90deg,rgba(61,214,245,.35),transparent)}
+.nota{color:#8593A5}
+
+/* abas: trilho de vidro, ativa com sublinhado de neon */
+.abas{background:rgba(8,13,23,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-color:rgba(61,214,245,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.abas button{position:relative}
+.abas button[aria-selected="true"]{background:linear-gradient(180deg,rgba(255,210,0,.18),rgba(255,210,0,.04));box-shadow:inset 0 0 0 1px var(--bee-l),0 0 22px -8px rgba(255,210,0,.6)}
+.abas button[aria-selected="true"]::after{content:"";position:absolute;left:18%;right:18%;bottom:2px;height:2px;border-radius:2px;background:var(--bee);box-shadow:0 0 10px var(--bee)}
+
+/* barra de período e botões em pílula */
+.fp-rot{color:var(--cy);opacity:.85}
+.fp-presets button{background:rgba(14,22,38,.8);transition:border-color .15s,color .15s,background .15s,box-shadow .15s}
+.fp-presets button:hover{border-color:var(--cy-l);box-shadow:0 0 14px -6px rgba(61,214,245,.6)}
+.fp-presets button[aria-pressed="true"]{box-shadow:0 0 18px -4px rgba(255,210,0,.65)}
+.evo-seg button[aria-pressed="true"]{box-shadow:inset 0 -2px 0 var(--bee),0 0 16px -8px rgba(255,210,0,.7)}
+input[type=date],select,input[type=search]{background:rgba(10,16,28,.85);border-color:rgba(61,214,245,.2)}
+input[type=date]:focus-visible,select:focus-visible,input[type=search]:focus-visible{border-color:var(--cy);box-shadow:0 0 0 3px var(--cy-d)}
+
+/* blocos do ao vivo */
+.rk-t:not(.total){background:linear-gradient(180deg,rgba(18,28,46,.72),rgba(8,13,23,.78)) padding-box,var(--borda-tech) border-box;border:1px solid transparent;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .2s ease,box-shadow .2s ease}
+.rk-t:not(.total):hover{transform:translateY(-2px);box-shadow:0 0 28px -12px var(--k,rgba(61,214,245,.6))}
+.rk-t::before{height:2px;opacity:1;box-shadow:0 0 12px var(--k,transparent)}
+.rk-t .v{letter-spacing:-.5px}
+.rk-t.and .v{color:#9CC8FF;text-shadow:0 0 22px rgba(57,135,229,.35)}
+.rk-t.total{box-shadow:0 0 44px -10px rgba(255,210,0,.75),inset 0 1px 0 rgba(255,255,255,.5)}
+
+/* cartões internos */
+.card,.modc,.evo-tile{background:linear-gradient(180deg,rgba(18,28,46,.62),rgba(8,13,23,.7)) padding-box,var(--borda-tech) border-box;border:1px solid transparent}
+
+/* tabelas */
+th{color:#8FA3BA;background:linear-gradient(180deg,rgba(61,214,245,.06),transparent);border-bottom-color:rgba(61,214,245,.22)}
+tbody tr:hover{background:linear-gradient(90deg,rgba(61,214,245,.08),rgba(61,214,245,.02))}
+td.forte{color:var(--ink)}
+
+/* avisos */
+.aviso{background:linear-gradient(90deg,rgba(255,210,0,.07),rgba(10,16,28,.75) 35%) padding-box;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:-6px 0 18px -10px rgba(255,210,0,.8)}
+.aviso.erro{background:linear-gradient(90deg,rgba(255,95,109,.10),rgba(10,16,28,.75) 35%) padding-box;box-shadow:-6px 0 18px -10px rgba(255,95,109,.9)}
+
+/* chips de status */
+.chip.ok{box-shadow:inset 0 0 0 1px rgba(52,224,161,.28)}
+.chip.med{box-shadow:inset 0 0 0 1px rgba(255,154,60,.3)}
+.chip.mau{box-shadow:inset 0 0 0 1px rgba(255,95,109,.3)}
+
+/* dica flutuante e rolagem */
+#dica{background:rgba(5,9,17,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-color:var(--cy-l);box-shadow:0 0 0 1px rgba(0,0,0,.4),0 14px 34px rgba(0,0,0,.7),0 0 20px -8px rgba(61,214,245,.6)}
+html{scrollbar-color:rgba(61,214,245,.3) #03060D}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#03060D}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(61,214,245,.35),rgba(255,210,0,.3));border-radius:10px;border:2px solid #03060D}
+
+@media (prefers-reduced-motion:reduce){body::after{animation:none;display:none}.kpi:hover,.rk-t:not(.total):hover{transform:none}}
+@media (forced-colors:active){section:not(.hud)::after,body::after{display:none}}
 </style>
 </head>
 <body>
