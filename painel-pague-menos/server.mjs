@@ -210,22 +210,48 @@ async function conferir(tentativa = 0) {
 }
 // Dia gravado numa versão anterior (sem modalidade) é relido, um por vez, do mais recente ao mais antigo,
 // só nas lojas do grupo. Roda depois da primeira leitura e não disputa com as outras.
+// A API limita o login dividido com os outros painéis (429): entre um dia e outro há uma pausa, e depois de
+// 2 falhas seguidas a releitura para por 15 min e recomeça pelos dias que faltam. O ao vivo tem prioridade.
+const PAUSA_RELEITURA_MS = 15e3, ESPERA_FALHA_MS = 15 * 60e3;
+let relendoVersao = false, semHistoricoApi = null; // semHistoricoApi: dia mais recente que a API já não devolve
 async function atualizarVersao() {
+  if (relendoVersao) return;
+  relendoVersao = true;
+  try { await relerVersao(); } finally { relendoVersao = false; }
+}
+async function relerVersao() {
   const velhos = Object.values(historico).filter((d) => d.fechado && d.versao !== VERSAO_DIA).map((d) => d.dia).sort().reverse();
+  let falhas = 0;
   for (const dia of velhos) {
+    if (falhas >= 2) {
+      log(`releitura pausada por 15 min depois de 2 falhas seguidas · faltam ${velhos.length - velhos.indexOf(dia)} dia(s)`);
+      setTimeout(atualizarVersao, ESPERA_FALHA_MS);
+      return;
+    }
     while (lendo) await new Promise((s) => setTimeout(s, 5000));
     lendo = true;
     try {
       const r = await coletar([{ dia, fechado: true }], gravarDia, idsDoGrupo());
       log(`dia ${dia} relido com modalidade: ${r.pedidos} pedidos · ${r.reqs.total} requisições`);
+      falhas = 0;
     } catch (e) {
-      log(`releitura de ${dia} falhou:`, String(e?.message || e).slice(0, 160));
+      const msg = String(e?.message || e);
+      // a API só devolve pedidos dos últimos ~3 meses: dali para trás não adianta insistir
+      if (/nenhum pedido de/.test(msg) && velhos.indexOf(dia) > 0 && historico[dia]?.lojas && Object.keys(historico[dia].lojas).length) {
+        semHistoricoApi = dia;
+        log(`a API não devolve pedidos de ${dia} para trás: ${velhos.length - velhos.indexOf(dia)} dia(s) ficam sem o início da busca (visão PGM conta a ponta 1 da criação)`);
+        lendo = false; emitir();
+        return;
+      }
+      falhas++;
+      log(`releitura de ${dia} falhou:`, msg.slice(0, 160));
     } finally {
       lendo = false;
       emitir();
     }
     // o ao vivo tem prioridade: a leitura dos indicadores que ficou esperando roda antes do próximo dia
     if (indicadoresPendentes) await lerIndicadores();
+    await new Promise((s) => setTimeout(s, PAUSA_RELEITURA_MS));
   }
 }
 
@@ -358,6 +384,7 @@ function visaoPgm(d) {
   return x;
 }
 const semPgm1 = (dias) => dias.filter((d) => historico[d] && historico[d].versao !== VERSAO_DIA).length;
+const foraDaApi = (dias) => (semHistoricoApi ? dias.filter((d) => d <= semHistoricoApi && historico[d]?.versao !== VERSAO_DIA).length : 0);
 
 function montarDados(diaPedido, dePedido, atePedido, modPedido, visaoPedido) {
   // mod: só os pedidos de uma modalidade (Super Expressa, Expressa, Econômica); vazio = todas
@@ -379,7 +406,7 @@ function montarDados(diaPedido, dePedido, atePedido, modPedido, visaoPedido) {
     atual: base ? comNomePrioritarias(analisarDia(base)) : null,
     periodoPedido: de || ate ? { de, ate, vazio: !noPeriodo.length } : null,
     modalidade: mod,
-    visao: pgm ? 'pgm' : 'bee', diasSemBusca: pgm ? semPgm1(noPeriodo.length ? noPeriodo : [dia]) : 0,
+    visao: pgm ? 'pgm' : 'bee', diasSemBusca: pgm ? semPgm1(noPeriodo.length ? noPeriodo : [dia]) : 0, diasForaApi: pgm ? foraDaApi(noPeriodo.length ? noPeriodo : [dia]) : 0,
     entregadores: rankingEntregadores(porDia, hoje()),
     coletas: [...coletas].reverse().slice(0, 15),
     uso, kpiMinutos: KPI_MS / 60e3, buscaSegundos: BUSCA_MS / 1000,
@@ -406,7 +433,7 @@ function montarLojas(dePedido, atePedido, loja, analisar = analisarLojas, deDia 
   const vazio = (de || ate) && !dias.length;
   if (!dias.length && lista.length) dias = [lista[lista.length - 1]];
   const r = dias.length ? analisar(dias.map((d) => deDia(historico[d])), /^\d+(,\d+)*$/.test(loja || '') ? loja : '', catalogoNomes()) : null;
-  if (r && deDia === visaoPgm) { r.visao = 'pgm'; r.diasSemBusca = semPgm1(dias); }
+  if (r && deDia === visaoPgm) { r.visao = 'pgm'; r.diasSemBusca = semPgm1(dias); r.diasForaApi = foraDaApi(dias); }
   return JSON.stringify({ gerado_em: new Date().toISOString(), primeiro: lista[0] || null, ultimo: lista[lista.length - 1] || null, periodoVazio: !!vazio, analise: r });
 }
 

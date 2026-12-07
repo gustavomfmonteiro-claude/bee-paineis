@@ -536,6 +536,57 @@ function resumoCanc(regs, cancs) {
     antesAceite: antes, pctAntes: pct(antes, cancs.length), medianaBusca: mediana, mediaBusca: media(mbs.reduce((t, v) => t + v, 0), mbs.length) };
 }
 
+// Pedidos perdidos para outra transportadora: quanto tempo depois da criação o pedido foi perdido, em segundos,
+// e as situações fora do comum (perdido no mesmo segundo, em até 5 s, depois do aceite de um entregador Bee,
+// depois de 5 min ou mais). O tempo vem do cancelamento gravado (c.min = criação -> cancelamento, em minutos).
+const GRUPO_PERDIDA = 'Perdida para outra transportadora';
+const FAIXAS_SEG = [
+  { rot: 'No mesmo segundo', ate: 0 }, { rot: '1 a 5 s', ate: 5 }, { rot: '6 a 15 s', ate: 15 }, { rot: '16 a 30 s', ate: 30 },
+  { rot: '31 a 60 s', ate: 60 }, { rot: '1 a 2 min', ate: 120 }, { rot: '2 a 5 min', ate: 300 }, { rot: '5 a 10 min', ate: 600 }, { rot: '10 min ou mais', ate: Infinity },
+];
+const LIMITE_ATIPICOS = 300;
+function quantil(v, q) { if (!v.length) return null; const s = [...v].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * (s.length - 1)))]; }
+function analisarPerdidas(cancs, regs, nomes, demanda) {
+  const ps = cancs.filter((c) => c.g === GRUPO_PERDIDA);
+  const seg = (c) => (c.min == null ? null : Math.max(0, Math.round(c.min * 60)));
+  const comT = ps.filter((c) => seg(c) != null), ts = comT.map(seg);
+  const depoisAceite = (c) => c.f && c.f !== 'Antes do aceite';
+  const faixas = FAIXAS_SEG.map((x) => ({ faixa: x.rot, n: 0 }));
+  for (const t of ts) faixas[FAIXAS_SEG.findIndex((x) => t <= x.ate)].n++;
+  for (const x of faixas) x.pct = pct(x.n, comT.length);
+  const ate = (s) => ts.filter((t) => t <= s).length;
+  const tipos = [
+    { chave: 'zero', titulo: 'Perdido no mesmo segundo da criação', texto: 'O pedido chegou e já saiu para outra transportadora: não houve chance de busca.', n: ts.filter((t) => t === 0).length },
+    { chave: 'ate5', titulo: 'Perdido em até 5 segundos', texto: 'Tempo menor que o de qualquer entregador ver e aceitar a corrida.', n: ate(5) },
+    { chave: 'aceite', titulo: 'Perdido depois do aceite de um entregador Bee', texto: 'Já havia entregador Bee a caminho ou na loja quando o pedido foi para outra transportadora.', n: ps.filter(depoisAceite).length },
+    { chave: 'longo', titulo: 'Perdido depois de 5 min ou mais', texto: 'A busca da Bee passou do tempo de aceite e o pedido foi levado por outra.', n: ts.filter((t) => t >= 300).length },
+  ].map((x) => ({ ...x, pct: pct(x.n, ps.length) }));
+  const resumo = (lista) => {
+    const t = lista.map(seg).filter((x) => x != null);
+    return { n: lista.length, ate5: t.filter((x) => x <= 5).length, pctAte5: pct(t.filter((x) => x <= 5).length, t.length), mediana: quantil(t, 0.5), p90: quantil(t, 0.9), aceite: lista.filter(depoisAceite).length };
+  };
+  const demMod = {}; for (const r of regs) demMod[r[P.mod]] = (demMod[r[P.mod]] || 0) + 1;
+  const porMod = ORDEM_MOD.map((m) => { const cs = ps.filter((c) => c.md === m); return cs.length ? { mod: m, dem: demMod[m] || 0, pctDem: pct(cs.length, demMod[m] || 0), ...resumo(cs) } : null; }).filter(Boolean);
+  const horas = Array.from({ length: 24 }, (_, h) => ({ hora: h, n: 0, ate5: 0 }));
+  for (const c of ps) { const h = Number(String(c.h).slice(0, 2)); if (horas[h]) { horas[h].n++; const t = seg(c); if (t != null && t <= 5) horas[h].ate5++; } }
+  const porLoja = new Map();
+  for (const c of ps) { if (!porLoja.has(c.l)) porLoja.set(c.l, []); porLoja.get(c.l).push(c); }
+  const lojas = [...porLoja.entries()].map(([id, cs]) => ({ id, ...identificar(nomes[id] || ''), dem: demanda[id] || 0, pctDem: pct(cs.length, demanda[id] || 0), ...resumo(cs) }))
+    .sort((x, y) => y.n - x.n).slice(0, 20);
+  const atipico = (c) => { const t = seg(c); return (t != null && (t <= 5 || t >= 300)) || depoisAceite(c); };
+  const lista = ps.filter(atipico).sort((x, y) => (y.dia + y.h).localeCompare(x.dia + x.h)).slice(0, LIMITE_ATIPICOS).map((c) => ({
+    id: c.id, dia: c.dia, h: c.h, loja: identificar(nomes[c.l] || '').num || c.l, bairro: identificar(nomes[c.l] || '').bairro, mod: c.md || null,
+    seg: seg(c), segBusca: c.mb == null ? null : Math.max(0, Math.round(c.mb * 60)), fase: c.f, motivo: c.m || '',
+    tipo: depoisAceite(c) ? 'Depois do aceite Bee' : seg(c) === 0 ? 'Mesmo segundo' : seg(c) <= 5 ? 'Até 5 s' : '5 min ou mais',
+  }));
+  return {
+    n: ps.length, pctCanc: pct(ps.length, cancs.length), pctDem: pct(ps.length, regs.length), semTempo: ps.length - comT.length,
+    mediana: quantil(ts, 0.5), p90: quantil(ts, 0.9), media: ts.length ? Math.round(ts.reduce((s, x) => s + x, 0) / ts.length) : null,
+    ate5: ate(5), pctAte5: pct(ate(5), comT.length), ate30: ate(30), pctAte30: pct(ate(30), comT.length), ate60: ate(60), pctAte60: pct(ate(60), comT.length),
+    faixas, tipos, porMod, horas, lojas, lista, listaCortada: ps.filter(atipico).length > LIMITE_ATIPICOS, atipicos: ps.filter(atipico).length,
+  };
+}
+
 export function analisarCancelamentos(dias, loja, catalogo = {}) {
   const nomes = {}, demanda = {}, cancPorLoja = {};
   for (const d of dias) for (const [id, l] of Object.entries(d.lojas)) { nomes[id] = l.n; demanda[id] = (demanda[id] || 0) + l.dem; cancPorLoja[id] = (cancPorLoja[id] || 0) + l.canc; }
@@ -645,6 +696,7 @@ export function analisarCancelamentos(dias, loja, catalogo = {}) {
     de: dias[0]?.dia || null, ate: dias[dias.length - 1]?.dia || null, fechado: dias.every((d) => d.fechado),
     loja: escolhida ? lojas.find((l) => l.id === escolhida) : null, lojas, minBusca: MIN_BUSCA,
     resumo, grupo, minutos, semMinuto, kms, semKm, semKmCanc, modalidades, horas, motivos, grupos, fases, ranking, atencao,
+    perdidas: analisarPerdidas(cancs, regs, nomes, demanda),
     lista, listaCortada: cancs.length > LIMITE_LISTA, pendentes: cancs.filter((c) => c.pendente).length,
   };
 }

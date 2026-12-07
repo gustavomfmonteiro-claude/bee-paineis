@@ -505,6 +505,23 @@ header.topo .marca{display:flex;align-items:center;gap:14px;flex-wrap:nowrap;min
 .fp-presets button[aria-pressed="true"]{color:#10130A;background:var(--bee);border-color:var(--bee);font-weight:600}
 .fp-datas{display:flex;gap:10px;flex-wrap:wrap}
 #fpVisao[hidden]{display:none}
+.perdidas .rk-t.rapida{--k:#FF5F6D}.perdidas .rk-t.rapida .v{color:#FF7A85;text-shadow:0 0 22px rgba(255,95,109,.35)}
+.atip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin:0 0 16px}
+.atip-c{border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:rgba(8,13,23,.55);border-left:3px solid #5B6B80}
+.atip-c.tem.zero,.atip-c.tem.ate5{border-left-color:#FF5F6D;box-shadow:-8px 0 22px -14px rgba(255,95,109,.9)}
+.atip-c.tem.aceite{border-left-color:#FF9A3C;box-shadow:-8px 0 22px -14px rgba(255,154,60,.9)}
+.atip-c.tem.longo{border-left-color:#FFD200}
+.atip-c .l{display:block;font:500 10.5px/1.3 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink3)}
+.atip-c b{display:block;font:700 28px/1.15 var(--display);margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.atip-c small{display:block;color:var(--ink3);font-size:12px}
+.perd-horas{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;height:190px;align-items:end;border-bottom:1px solid var(--line2);padding-top:6px}
+.perd-horas .ph{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;cursor:default}
+.perd-horas .ph i{display:flex;flex-direction:column;justify-content:flex-end;background:#5B6B80;border-radius:4px 4px 0 0;min-height:0;overflow:hidden}
+.perd-horas .ph i em{display:block;background:#FF5F6D;box-shadow:0 0 10px rgba(255,95,109,.6)}
+.perd-horas .ph span{font:400 10px var(--mono);color:var(--ink3);text-align:center;margin-top:4px;height:14px}
+.perd-horas .ph:hover i{filter:brightness(1.25)}
+.tag-at{display:inline-block;padding:2px 8px;border-radius:999px;font:600 11px var(--body);white-space:nowrap}
+.tag-at.rp{background:rgba(255,95,109,.16);color:#FF8A93}.tag-at.ac{background:rgba(255,154,60,.16);color:#FFB070}.tag-at.lg{background:rgba(255,210,0,.14);color:#FFE066}
 button.bt-mod{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
 button.bt-mod .seta{margin-left:6px;vertical-align:-2px;opacity:.6;transition:transform .2s,opacity .2s}
 button.bt-mod:hover .seta{opacity:1}
@@ -652,6 +669,10 @@ html{scrollbar-color:rgba(61,214,245,.3) #03060D}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#03060D}
 ::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(61,214,245,.35),rgba(255,210,0,.3));border-radius:10px;border:2px solid #03060D}
 
+/* o vidro (backdrop-filter) cria uma camada por seção: a seção com o seletor de lojas fica acima das seguintes,
+   para a lista aberta não ficar coberta */
+section:has(.pk2),section:has(.picker){z-index:6}
+section:has(.pk2-pop:not([hidden])){z-index:30}
 @media (prefers-reduced-motion:reduce){body::after{animation:none;display:none}.kpi:hover,.rk-t:not(.total):hover{transform:none}}
 @media (forced-colors:active){section:not(.hud)::after,body::after{display:none}}
 </style>
@@ -1432,8 +1453,8 @@ function desenharVivo() {
   montarGraficos();
 }
 // Faixa que explica a visão PGM, nos Dados gerais e na Análise de lojas
-function avisoPgm(semBusca, attr) {
-  return `<div class="aviso pgm-aviso"><span><b>Visão PGM</b> · Super Expressa no prazo quando a <b>ponta 1</b> (início da busca por entregador até a chegada à loja) e a <b>ponta 2</b> (saída da loja até a chegada ao cliente) somam até 40 min (consolidado). A meta de cada ponta é 20 min e aparece à parte. A regra vale só para a Super Expressa; Expressa e Econômica seguem iguais à visão Bee.${semBusca ? ` <em>${num(semBusca)} dia(s) do período ainda sem o início da busca gravado: neles a ponta 1 conta da criação até a releitura terminar.</em>` : ''}</span><button type="button" class="pk-bt" ${attr}>Voltar à visão Bee</button></div>`;
+function avisoPgm(semBusca, attr, foraApi = 0) {
+  return `<div class="aviso pgm-aviso"><span><b>Visão PGM</b> · Super Expressa no prazo quando a <b>ponta 1</b> (início da busca por entregador até a chegada à loja) e a <b>ponta 2</b> (saída da loja até a chegada ao cliente) somam até 40 min (consolidado). A meta de cada ponta é 20 min e aparece à parte. A regra vale só para a Super Expressa; Expressa e Econômica seguem iguais à visão Bee.${semBusca ? ` <em>${num(semBusca)} dia(s) do período sem o início da busca gravado: neles a ponta 1 conta da criação${foraApi ? ` (${num(foraApi)} de antes dos ~3 meses que a API ainda devolve)` : ' até a releitura terminar'}.</em>` : ''}</span><button type="button" class="pk-bt" ${attr}>Voltar à visão Bee</button></div>`;
 }
 function desenharGerais() {
   const d = dadosP;
@@ -1445,7 +1466,7 @@ function desenharGerais() {
   // com uma modalidade escolhida, saem os blocos que não separam por modalidade (evolução e entregadores)
   const md = d.modalidade;
   pgmOn = d.visao === 'pgm';
-  const faixaPgm = pgmOn ? avisoPgm(d.diasSemBusca, 'data-visao-limpar') : '';
+  const faixaPgm = pgmOn ? avisoPgm(d.diasSemBusca, 'data-visao-limpar', d.diasForaApi) : '';
   const faixaMod = md ? `<div class="aviso mod-aviso"><i style="background:${COR[md]}"></i><span><b>Só ${esc(md)}</b> (prazo de ${prazoTxt(md)}): todos os números abaixo contam só essa modalidade. A evolução da demanda e o ranking de entregadores saem porque não são gravados por modalidade.</span><button type="button" class="pk-bt" data-mod-limpar>Ver todas</button></div>` : '';
   $('#gerais').innerHTML = faixaPgm + faixaMod + blocoKpis(a) + blocoModalidades(a) + blocoKm(a) + (md ? '' : blocoEvolucao() + blocoEntregadores(d)) + blocoRankings(a)
     + `<div class="grade2">${blocoMotivos(a)}${blocoHoras(a)}</div>` + blocoBandeiras(a)
@@ -2088,7 +2109,7 @@ function desenharLojas() {
   </ul></details></section>`;
 
   const abertos = [...document.querySelectorAll('#analise details[open][data-chave]')].map((x) => x.dataset.chave);
-  if (pgmL) avisos.push(avisoPgm(a.diasSemBusca, 'data-visao-l="bee"'));
+  if (pgmL) avisos.push(avisoPgm(a.diasSemBusca, 'data-visao-l="bee"', a.diasForaApi));
   $('#analise').innerHTML = avisos.join('') + filtro + kpis + pontas + comparacao + `<div class="modgrid">${blocos}</div>` + faixasGeral + cancelamentos + regrasLojas;
   for (const k of abertos) document.querySelector(`#analise details[data-chave="${k}"]`)?.setAttribute('open', '');
   montarGraficos();
@@ -2124,6 +2145,35 @@ async function carregarCanc() {
   } finally { cancEmVoo = false; }
 }
 
+// Perdidas para outra transportadora: tempo até a perda (em segundos) e situações fora do comum
+const segTxt = (s) => (s == null ? '—' : s < 60 ? `${num(s)} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`);
+function blocoPerdidas(p, daLoja) {
+  if (!p || !p.n) return `<section><h2>Perdidas para outra transportadora</h2><p class="vazio">Nenhum pedido perdido para outra transportadora no período.</p></section>`;
+  const t = (cls, rot, v, f) => `<div class="rk-t ${cls}"><span class="l">${rot}</span><span class="v">${v}</span><span class="f">${f}</span></div>`;
+  const maxF = Math.max(...p.faixas.map((x) => x.n), 1);
+  const corF = (i) => (i <= 1 ? '#FF5F6D' : i <= 3 ? '#FF9A3C' : i <= 5 ? '#FFD200' : '#7F8C9C');
+  const faixas = hbarras(p.faixas.map((x, i) => ({ rot: x.faixa, sub: i <= 1 ? 'atípico' : '', val: x.n, cor: corF(i), extra: ` <small>${pc(x.pct)}</small>`, tip: `<b>${esc(x.faixa)}</b><br>${num(x.n)} perdidas · ${pc(x.pct)}` })), { max: maxF, fmt: num });
+  const tipos = `<div class="atip">${p.tipos.map((x) => `<div class="atip-c ${x.n ? 'tem' : ''} ${x.chave}"><span class="l">${esc(x.titulo)}</span><b>${num(x.n)}</b><small>${pc(x.pct)} das perdidas · ${esc(x.texto)}</small></div>`).join('')}</div>`;
+  const mods = `<div class="rolagem"><table><thead><tr><th>Modalidade</th><th>Perdidas</th><th>% dos pedidos</th><th>Em até 5 s</th><th>Mediana</th><th>90% até</th><th>Depois do aceite</th></tr></thead><tbody>${p.porMod.map((m) => `<tr><td class="loja"><i class="ch" style="background:${COR[m.mod] || COR.Agendada}"></i>${esc(m.mod)}</td><td class="forte">${num(m.n)}</td><td>${pc(m.pctDem)}<small class="b">de ${num(m.dem)}</small></td><td>${num(m.ate5)}<small class="b">${pc(m.pctAte5)}</small></td><td>${segTxt(m.mediana)}</td><td>${segTxt(m.p90)}</td><td>${num(m.aceite)}</td></tr>`).join('')}</tbody></table></div>`;
+  const horasC = p.horas.filter((x) => x.n);
+  const maxH = Math.max(...horasC.map((x) => x.n), 1);
+  const horas = `<div class="perd-horas">${p.horas.map((x) => `<div class="ph" data-tip="${esc(`<b>${String(x.hora).padStart(2, '0')}h</b><br>${num(x.n)} perdidas · ${num(x.ate5)} em até 5 s`)}"><i style="height:${(100 * x.n) / maxH}%"><em style="height:${x.n ? (100 * x.ate5) / x.n : 0}%"></em></i><span>${String(x.hora).padStart(2, '0')}</span></div>`).join('')}</div><p class="nota pe"><i class="ch" style="background:#FF5F6D"></i>em até 5 s · <i class="ch" style="background:#5B6B80"></i>demais perdidas, pela hora de criação do pedido</p>`;
+  const lojas = daLoja ? '' : `<h3 class="sub-h">Lojas que mais perdem</h3><div class="rolagem"><table><thead><tr><th>Loja</th><th>Pedidos</th><th>Perdidas</th><th>Em até 5 s</th><th>Mediana</th><th>90% até</th><th>Depois do aceite</th></tr></thead><tbody>${p.lojas.map((l) => `<tr class="clica" data-loja="${l.id}"><td class="loja">${nomeLoja(l)}</td><td>${num(l.dem)}</td><td class="forte">${num(l.n)}<small class="b">${pc(l.pctDem)} dos pedidos</small></td><td>${num(l.ate5)}<small class="b">${pc(l.pctAte5)}</small></td><td>${segTxt(l.mediana)}</td><td>${segTxt(l.p90)}</td><td>${num(l.aceite)}</td></tr>`).join('')}</tbody></table></div>`;
+  const lista = p.lista.length ? `<details data-chave="perd-lista"><summary>${p.listaCortada ? `Ver os ${num(p.lista.length)} casos atípicos mais recentes de ${num(p.atipicos)}` : `Ver os ${num(p.lista.length)} casos atípicos, um a um`}</summary><div class="rolagem"><table><thead><tr><th>Pedido</th><th>Dia</th><th>Hora</th><th>Loja</th><th class="txt">Modalidade</th><th>Até perder</th><th>Busca</th><th class="txt">Situação</th><th class="txt">Fase</th></tr></thead><tbody>${p.lista.map((c) => `<tr><td>${c.id}</td><td>${dataBr(c.dia)}</td><td>${esc(c.h)}</td><td class="loja">${esc(c.loja)} · ${esc(c.bairro)}</td><td class="txt">${esc(c.mod || '—')}</td><td class="forte">${segTxt(c.seg)}</td><td>${segTxt(c.segBusca)}</td><td class="txt"><span class="tag-at ${c.tipo === 'Depois do aceite Bee' ? 'ac' : c.tipo === '5 min ou mais' ? 'lg' : 'rp'}">${esc(c.tipo)}</span></td><td class="txt">${esc(c.fase || '')}</td></tr>`).join('')}</tbody></table></div></details>` : '';
+  return `<section class="perdidas"><h2>Perdidas para outra transportadora</h2><p class="nota">Tempo da criação do pedido até ele ser levado por outra transportadora, em segundos. Em vermelho, o que é rápido demais para ter havido busca de verdade.${p.semTempo ? ` ${num(p.semTempo)} sem horário de cancelamento ficam fora dos tempos.` : ''}</p>
+    <div class="rk">
+      ${t('canc', 'Perdidas', num(p.n), `${pc(p.pctCanc)} dos cancelamentos · ${pc(p.pctDem)} dos pedidos`)}
+      ${t('rapida', 'Tempo até perder', segTxt(p.mediana), `mediana · média ${segTxt(p.media)} · 90% até ${segTxt(p.p90)}`)}
+      ${t('rapida', 'Em até 5 segundos', pc(p.pctAte5), `${num(p.ate5)} perdidas · ${pc(p.pctAte30)} em até 30 s · ${pc(p.pctAte60)} em até 1 min`)}
+      ${t('and', 'Casos atípicos', num(p.atipicos), 'até 5 s, 5 min ou mais, ou depois do aceite Bee')}
+    </div>
+    <h3 class="sub-h">Situações atípicas</h3>${tipos}
+    <div class="duo"><div><h3 class="sub-h">Tempo até perder</h3>${faixas}</div><div><h3 class="sub-h">Por hora do dia</h3>${horas}</div></div>
+    <h3 class="sub-h">Por modalidade</h3>${mods}
+    ${lojas}
+    ${lista}
+  </section>`;
+}
 function desenharCanc() {
   const j = cancDados, a = j?.analise;
   if (!a) { $('#cancel').innerHTML = '<section><p class="vazio">Ainda não há dados coletados.</p></section>'; return; }
@@ -2206,13 +2256,15 @@ function desenharCanc() {
     <li><b>Base:</b> pedidos do período gravados um a um e a lista de cancelamentos com motivo lido na API. Escolhida uma loja, entram só os dela; a referência do grupo usa o mesmo período.</li>
     <li><b>Operacional:</b> falta de entregador ou atraso/problema do entregador. O resto (loja, cliente, outra transportadora, cadastro, integração) é não operacional.</li>
     <li><b>Minuto a minuto:</b> do início da busca por entregador até o cancelamento; pedido sem busca conta da criação.</li>
+    <li><b>Perdidas para outra transportadora:</b> tempo da criação do pedido até o cancelamento, em segundos. Atípico = perdido em até 5 s (no mesmo segundo inclusive), com 5 min ou mais, ou depois que um entregador Bee já tinha aceitado.</li>
     <li><b>Distância:</b> a do pedido, em faixas de 1 km (0–1 km, 1–2 km…) e 10 km ou mais. Taxa = cancelados ÷ pedidos da faixa.</li>
     <li><b>Hora:</b> hora de criação do pedido. Faixa ou hora com menos de 10 pedidos fica fora dos gráficos de taxa, para não oscilar de 0 a 100% com um pedido.</li>
     <li><b>Pontos de atenção:</b> taxa 25% acima do grupo; metade ou mais cancelando com menos de 5 min; metade ou mais operacional; um motivo com 35% ou mais; faixa de km, modalidade ou hora com taxa 1,5 vez a da loja (1,4 vez na modalidade).</li>
   </ul></details></section>`;
 
+  const perdidas = blocoPerdidas(a.perdidas, daLoja);
   const abertos = [...document.querySelectorAll('#cancel details[open][data-chave]')].map((x) => x.dataset.chave);
-  $('#cancel').innerHTML = filtro + kpis + atencao + minuto + km + modalidade + hora + motivos + ranking + lista + regrasC;
+  $('#cancel').innerHTML = filtro + kpis + atencao + minuto + km + modalidade + hora + motivos + perdidas + ranking + lista + regrasC;
   for (const k of abertos) document.querySelector(`#cancel details[data-chave="${k}"]`)?.setAttribute('open', '');
   montarGraficos();
   const escolher = (id) => { lojaSel = id; try { localStorage.setItem('pm-loja', lojaSel); } catch {} carregarCanc(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
